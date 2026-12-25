@@ -1,0 +1,2919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#020617" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Atlas Live v31 — Full-Page Ember Dashboard & Voice Reordering</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.148.1/Build/Cesium/Cesium.js"></script>
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.148.1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #020617;
+      overscroll-behavior: none;
+    }
+    #cesiumContainer {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    /* Minimalist Cesium chrome */
+    .cesium-viewer-bottom {
+      left: 8px !important;
+      bottom: 4px !important;
+      opacity: 0.7;
+      font-size: 9px !important;
+    }
+  
+    /* Orbital Astrolabe Avatar (Concept 1) */
+    #atlasAvatar {
+      position: fixed;
+      width: 92px;
+      height: 92px;
+      z-index: 35;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: left 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+                  top 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.5s ease;
+      opacity: 0.78;
+      filter: drop-shadow(0 0 26px rgba(99, 102, 241, 0.85)) drop-shadow(0 0 14px rgba(34, 211, 238, 0.75)) drop-shadow(0 0 42px rgba(192, 132, 252, 0.55));
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #atlasAvatar {
+      --atlas-scale: 1;
+    }
+    #atlasAvatar.pos-home {
+      left: -120px;
+      top: 50%;
+      transform: translate(0, -50%) scale(0.15);
+      opacity: 0;
+      pointer-events: none;
+    }
+    #atlasAvatar.pos-left {
+      left: 22px;
+      top: 50%;
+      transform: translate(0, -50%) scale(var(--atlas-scale, 1));
+      opacity: 1;
+    }
+    #atlasAvatar.pos-right {
+      left: calc(100vw - 114px);
+      top: 50%;
+      transform: translate(0, -50%) scale(var(--atlas-scale, 1));
+      opacity: 1;
+    }
+    #atlasAvatar.pos-top-left {
+      left: 20px;
+      top: 96px;
+      transform: translate(0, 0) scale(calc(0.88 * var(--atlas-scale, 1)));
+      opacity: 1;
+    }
+    #atlasAvatar.pos-top-right {
+      left: calc(100vw - 112px);
+      top: 96px;
+      transform: translate(0, 0) scale(calc(0.88 * var(--atlas-scale, 1)));
+      opacity: 1;
+    }
+    #atlasAvatar.pos-bottom-left {
+      left: 20px;
+      top: calc(100vh - 196px);
+      transform: translate(0, 0) scale(calc(0.88 * var(--atlas-scale, 1)));
+      opacity: 1;
+    }
+    #atlasAvatar.pos-bottom-right {
+      left: calc(100vw - 112px);
+      top: calc(100vh - 196px);
+      transform: translate(0, 0) scale(calc(0.88 * var(--atlas-scale, 1)));
+      opacity: 1;
+    }
+    #atlasAvatar.pos-center {
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%) scale(calc(1.18 * var(--atlas-scale, 1)));
+      opacity: 1;
+    }
+
+    /* Core & Ring animations */
+    .astro-float {
+      animation: astroFloat 5.2s ease-in-out infinite;
+    }
+    @keyframes astroFloat {
+      0%, 100% { transform: translateY(0px) rotate(-2deg); }
+      50% { transform: translateY(-6px) rotate(2deg); }
+    }
+    .astro-ring-1 { transform-origin: 50px 50px; animation: spinSlow 14s linear infinite; }
+    .astro-ring-2 { transform-origin: 50px 50px; animation: spinSlowRev 11s linear infinite; }
+    .astro-ring-3 { transform-origin: 50px 50px; animation: spinSlow 18s linear infinite; }
+    .astro-core   { transform-origin: 50px 50px; animation: coreBreathe 3.2s ease-in-out infinite; }
+
+    @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes spinSlowRev { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+    @keyframes coreBreathe {
+      0%, 100% { transform: scale(0.95); opacity: 0.92; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+
+    /* Live session active (listening) subtle aura */
+    #atlasAvatar.live-active {
+      opacity: 0.88;
+      filter: drop-shadow(0 0 30px rgba(56, 189, 248, 0.95)) drop-shadow(0 0 18px rgba(168, 85, 247, 0.85)) drop-shadow(0 0 48px rgba(34, 211, 238, 0.55));
+    }
+    #atlasAvatar.live-active .astro-tick-ring {
+      opacity: 0.95;
+    }
+
+    /* Speaking state: pulsing energy */
+    #atlasAvatar.state-speaking {
+      filter: drop-shadow(0 0 24px rgba(56, 189, 248, 0.9));
+    }
+    #atlasAvatar.state-speaking .astro-core {
+      animation: coreSpeak 0.42s ease-in-out infinite alternate;
+    }
+    #atlasAvatar.state-speaking .astro-ring-1 { animation-duration: 5s; }
+    #atlasAvatar.state-speaking .astro-ring-2 { animation-duration: 4s; }
+    @keyframes coreSpeak {
+      from { transform: scale(0.92); opacity: 0.9; }
+      to { transform: scale(1.22); opacity: 1; }
+    }
+
+    /* Working in background state: fast counter-spin + amber/violet shift */
+    #atlasAvatar.state-working {
+      filter: drop-shadow(0 0 26px rgba(251, 191, 36, 0.85)) drop-shadow(0 0 12px rgba(167, 139, 250, 0.85));
+    }
+    #atlasAvatar.state-working .astro-ring-1 { animation-duration: 1.5s; stroke: #fbbf24 !important; }
+    #atlasAvatar.state-working .astro-ring-2 { animation-duration: 1.1s; stroke: #c084fc !important; }
+    #atlasAvatar.state-working .astro-ring-3 { animation-duration: 2.0s; stroke: #f59e0b !important; }
+    #atlasAvatar.state-working .astro-core   { animation: coreWork 0.55s ease-in-out infinite alternate; }
+    @keyframes coreWork {
+      from { transform: scale(0.9); fill: url(#atlasCoreWork); }
+      to   { transform: scale(1.12); fill: url(#atlasCoreWork); }
+    }
+
+    /* Subtle Home Dock Tab when Atlas is tucked away */
+    #atlasHomeDock {
+      position: fixed;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 34;
+      width: 10px;
+      height: 44px;
+      border-radius: 0 10px 10px 0;
+      background: linear-gradient(180deg, rgba(56,189,248,0.85), rgba(167,139,250,0.85));
+      box-shadow: 0 0 14px rgba(56,189,248,0.6);
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease, width 0.2s ease;
+    }
+    #atlasHomeDock.visible {
+      opacity: 0.75;
+      pointer-events: auto;
+    }
+    #atlasHomeDock.visible:hover {
+      width: 16px;
+      opacity: 1;
+    }
+
+
+    /* Full-Page Swipe Dark Textured Source Dashboard (v30) */
+    #atlasDashboard {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 32;
+      display: flex;
+      flex-direction: column;
+      background-color: #0b0b0d;
+      background-image:
+        radial-gradient(rgba(234, 88, 12, 0.08) 1px, transparent 0),
+        radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0),
+        linear-gradient(160deg, #18100c 0%, #0a0a0c 55%, #120b08 100%);
+      background-size: 24px 24px, 14px 14px, 100% 100%;
+      background-position: 0 0, 7px 9px, 0 0;
+      transform: translateX(0%);
+      opacity: 1;
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+    }
+    #atlasDashboard.hidden-dash {
+      transform: translateX(100%);
+      opacity: 0.9;
+      pointer-events: none;
+    }
+    #dashCardList {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 18px 20px 110px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+      gap: 14px;
+      align-content: start;
+      max-width: 1280px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    #dashCardList::-webkit-scrollbar { width: 5px; }
+    #dashCardList::-webkit-scrollbar-thumb {
+      background: rgba(194, 65, 12, 0.45);
+      border-radius: 99px;
+    }
+    .dash-card {
+      background: linear-gradient(145deg, rgba(28, 15, 9, 0.92) 0%, rgba(16, 12, 11, 0.95) 100%);
+      border: 1px solid rgba(234, 88, 12, 0.36);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(194, 65, 12, 0.09);
+      border-radius: 14px;
+      padding: 11px 12px;
+      cursor: grab;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.18s ease;
+      position: relative;
+    }
+    .dash-card:hover {
+      border-color: rgba(249, 115, 22, 0.58);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), inset 0 0 22px rgba(234, 88, 12, 0.14);
+    }
+    .dash-card.dragging {
+      opacity: 0.72;
+      cursor: grabbing;
+      border-color: rgba(251, 146, 60, 0.85);
+      transform: scale(1.02);
+    }
+    .dash-card-tag {
+      display: inline-block;
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #fdba74;
+      background: rgba(154, 52, 18, 0.38);
+      border: 1px solid rgba(234, 88, 12, 0.38);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .dash-card-body {
+      font-size: 12px;
+      line-height: 1.48;
+      color: #e7e5e4;
+      margin-top: 6px;
+      white-space: pre-wrap;
+    }
+    .dash-card.collapsed .dash-card-body,
+    .dash-card.collapsed .dash-card-footer {
+      display: none;
+    }
+    .dash-card-link {
+      font-size: 11px;
+      color: #fb923c;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .dash-card-link:hover {
+      color: #fdba74;
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body class="text-slate-100 font-sans antialiased select-none">
+
+  <!-- Full-screen CesiumJS 3D Globe -->
+  <div id="cesiumContainer"></div>
+
+  <!-- Orbital Astrolabe Avatar (Concept 1) -->
+  <div id="atlasHomeDock" title="Wake Atlas from Home"></div>
+  <div id="atlasAvatar" class="pos-right state-idle astro-float" title="Atlas — Tap to start/stop voice chat">
+    <svg viewBox="0 0 100 100" class="w-full h-full overflow-visible">
+      <defs>
+        <radialGradient id="atlasHalo" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.62" />
+          <stop offset="45%" stop-color="#818cf8" stop-opacity="0.34" />
+          <stop offset="75%" stop-color="#c084fc" stop-opacity="0.1" />
+          <stop offset="100%" stop-color="#020617" stop-opacity="0" />
+        </radialGradient>
+        <radialGradient id="atlasCoreIdle" cx="35%" cy="32%" r="68%">
+          <stop offset="0%" stop-color="#fef9c3" />
+          <stop offset="28%" stop-color="#67e8f9" stop-opacity="0.78" />
+          <stop offset="62%" stop-color="#6366f1" stop-opacity="0.72" />
+          <stop offset="100%" stop-color="#3b0764" stop-opacity="0.58" />
+        </radialGradient>
+        <radialGradient id="atlasCoreWork" cx="35%" cy="32%" r="68%">
+          <stop offset="0%" stop-color="#fef3c7" />
+          <stop offset="42%" stop-color="#fbbf24" />
+          <stop offset="76%" stop-color="#f472b6" />
+          <stop offset="100%" stop-color="#6d28d9" stop-opacity="0.9" />
+        </radialGradient>
+        <linearGradient id="ringCyanGold" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#fde047" />
+          <stop offset="50%" stop-color="#38bdf8" />
+          <stop offset="100%" stop-color="#a855f7" />
+        </linearGradient>
+        <linearGradient id="ringMagentaCyan" x1="0%" y1="100%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#f472b6" />
+          <stop offset="55%" stop-color="#818cf8" />
+          <stop offset="100%" stop-color="#22d3ee" />
+        </linearGradient>
+      </defs>
+      <!-- Ambient Nebula Halo -->
+      <circle cx="50" cy="50" r="46" fill="url(#atlasHalo)" />
+      <!-- Subtle Astrolabe Tick Ring -->
+      <circle class="astro-tick-ring" cx="50" cy="50" r="44" fill="none" stroke="#c4b5fd" stroke-width="0.9" stroke-opacity="0.55" stroke-dasharray="1.5 5.2" />
+      <!-- Outer Orbital Rings -->
+      <g class="astro-ring-1">
+        <ellipse cx="50" cy="50" rx="42" ry="15" transform="rotate(-24 50 50)"
+          fill="none" stroke="url(#ringCyanGold)" stroke-width="1.85" stroke-opacity="0.95" />
+        <circle cx="88" cy="33" r="2.6" fill="#fde047" />
+        <circle cx="12" cy="67" r="1.6" fill="#67e8f9" />
+      </g>
+      <g class="astro-ring-2">
+        <ellipse cx="50" cy="50" rx="39" ry="14" transform="rotate(34 50 50)"
+          fill="none" stroke="url(#ringMagentaCyan)" stroke-width="1.6" stroke-opacity="0.88" />
+        <circle cx="19" cy="28" r="2.2" fill="#f9a8d4" />
+        <circle cx="81" cy="72" r="1.8" fill="#a78bfa" />
+      </g>
+      <g class="astro-ring-3">
+        <ellipse cx="50" cy="50" rx="34" ry="12" transform="rotate(92 50 50)"
+          fill="none" stroke="#fde68a" stroke-width="1.15" stroke-opacity="0.72" stroke-dasharray="6 4" />
+        <circle cx="50" cy="16" r="1.7" fill="#fef08a" />
+      </g>
+      <!-- Glowing Astro Core Sphere -->
+      <circle class="astro-core" cx="50" cy="50" r="16" fill="url(#atlasCoreIdle)" fill-opacity="0.78" />
+      <circle cx="44.5" cy="43.5" r="4.5" fill="#ffffff" fill-opacity="0.62" />
+      <circle cx="56" cy="55" r="2" fill="#f9a8d4" fill-opacity="0.5" />
+    </svg>
+  </div>
+
+
+  <!-- Top Minimal Header -->
+  <div class="fixed top-4 left-4 right-4 flex items-center justify-between pointer-events-none z-20">
+    <div class="bg-slate-900/80 backdrop-blur-md border border-slate-700/60 px-3.5 py-2 rounded-2xl pointer-events-auto">
+      <div class="text-sm font-semibold tracking-tight flex items-center gap-1.5">
+        <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+        Atlas Live v31
+      </div>
+      <div id="status" class="text-[11px] text-slate-400">Tap Key to connect Gemini Live</div>
+    </div>
+    <div class="flex items-center gap-1.5 pointer-events-auto">
+      <button id="dashBtn" class="bg-[#180f0a]/90 backdrop-blur-md border border-orange-700/60 text-orange-300 px-2.5 py-2 rounded-2xl text-xs font-medium hover:bg-[#24160e] active:scale-95 transition flex items-center gap-1">
+        <span>Board</span>
+        <span id="dashCountBadge" class="hidden bg-orange-700/70 text-orange-100 text-[10px] px-1.5 rounded-full leading-tight">0</span>
+      </button>
+      <button id="layersBtn" class="bg-slate-900/80 backdrop-blur-md border border-violet-500/50 text-violet-300 px-2.5 py-2 rounded-2xl text-xs font-medium hover:bg-slate-800 active:scale-95 transition">
+        Layers
+      </button>
+      <button id="viewBtn" class="bg-slate-900/80 backdrop-blur-md border border-emerald-500/50 text-emerald-300 px-2.5 py-2 rounded-2xl text-xs font-medium hover:bg-slate-800 active:scale-95 transition">
+        Satellite
+      </button>
+      <button id="keyBtn" class="bg-slate-900/80 backdrop-blur-md border border-slate-700/60 px-2.5 py-2 rounded-2xl text-xs font-medium hover:bg-slate-800 active:scale-95 transition">
+        Key
+      </button>
+      <button id="resetBtn" class="bg-slate-900/80 backdrop-blur-md border border-slate-700/60 px-2.5 py-2 rounded-2xl text-xs font-medium hover:bg-slate-800 active:scale-95 transition">
+        Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- Layer & Memory Drawer -->
+  <div id="layersPanel" class="fixed top-20 right-4 w-64 bg-slate-900/95 backdrop-blur-xl border border-slate-700/70 rounded-2xl p-3 shadow-2xl z-30 hidden space-y-2 max-h-[70vh] overflow-y-auto">
+    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-1">Globe Layers</div>
+    <label class="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-slate-800/80 cursor-pointer text-xs">
+      <span>Google 3D Buildings</span>
+      <input id="toggle3DTiles" type="checkbox" class="accent-emerald-400 w-4 h-4" />
+    </label>
+    <label class="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-slate-800/80 cursor-pointer text-xs">
+      <span>Population 3D Bars</span>
+      <input id="togglePopulation" type="checkbox" class="accent-amber-400 w-4 h-4" />
+    </label>
+    <label class="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-slate-800/80 cursor-pointer text-xs">
+      <span>Live Earthquakes (USGS)</span>
+      <input id="toggleQuakes" type="checkbox" class="accent-rose-500 w-4 h-4" />
+    </label>
+    <label class="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-slate-800/80 cursor-pointer text-xs">
+      <span>Underwater Cables</span>
+      <input id="toggleCables" type="checkbox" class="accent-cyan-400 w-4 h-4" />
+    </label>
+    <label class="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-slate-800/80 cursor-pointer text-xs">
+      <span>Cable Landing Stations</span>
+      <input id="toggleLandingStations" type="checkbox" class="accent-teal-400 w-4 h-4" />
+    </label>
+    <label class="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-slate-800/80 cursor-pointer text-xs">
+      <span>Country Borders</span>
+      <input id="toggleBorders" type="checkbox" checked class="accent-sky-500 w-4 h-4" />
+    </label>
+    <label class="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-slate-800/80 cursor-pointer text-xs">
+      <span>US State Borders</span>
+      <input id="toggleUSStates" type="checkbox" checked class="accent-indigo-400 w-4 h-4" />
+    </label>
+    <label class="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-slate-800/80 cursor-pointer text-xs">
+      <span>Canada Provinces</span>
+      <input id="toggleCanadaProvinces" type="checkbox" checked class="accent-red-400 w-4 h-4" />
+    </label>
+    <label class="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-slate-800/80 cursor-pointer text-xs">
+      <span>World States / Provinces</span>
+      <input id="toggleWorldStates" type="checkbox" class="accent-fuchsia-400 w-4 h-4" />
+    </label>
+    <label class="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-slate-800/80 cursor-pointer text-xs">
+      <span>Country & Region Names</span>
+      <input id="toggleCountryNames" type="checkbox" class="accent-sky-300 w-4 h-4" />
+    </label>
+    <label class="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-slate-800/80 cursor-pointer text-xs">
+      <span>Major Cities & Capitals</span>
+      <input id="toggleMajorCities" type="checkbox" class="accent-yellow-400 w-4 h-4" />
+    </label>
+    <label class="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-slate-800/80 cursor-pointer text-xs">
+      <span>Starter City Pins</span>
+      <input id="togglePins" type="checkbox" checked class="accent-sky-500 w-4 h-4" />
+    </label>
+
+    <!-- Persistent Memory Section -->
+    <div class="pt-2 border-t border-slate-700/70 space-y-1.5">
+      <div class="flex items-center justify-between px-1">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-violet-300">Atlas Memory</span>
+        <button id="clearMemoryBtn" class="text-[10px] text-rose-400 hover:text-rose-300">Clear</button>
+      </div>
+      <ul id="memoryList" class="text-[11px] text-slate-300 space-y-1 max-h-32 overflow-y-auto px-1">
+        <li class="text-slate-500 italic">No memories saved yet.</li>
+      </ul>
+    </div>
+  </div>
+
+
+  <!-- Full-Page Dark Textured Ember Source Dashboard -->
+  <div id="atlasDashboard" class="hidden-dash">
+    <div class="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-orange-900/50 bg-[#0d0a08]/90 backdrop-blur-md shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-orange-600 shadow-[0_0_10px_rgba(234,88,12,0.9)]"></span>
+        <div>
+          <div class="text-sm font-semibold tracking-wide text-orange-50 uppercase">Source Dashboard</div>
+          <div class="text-[10px] text-stone-400">Drag cards or ask Atlas to rearrange them</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="dashClearBtn" class="text-xs text-orange-300/85 hover:text-orange-200 px-3 py-2 rounded-xl border border-orange-900/60 hover:bg-orange-950/60 transition" title="Clear all cards">Clear</button>
+        <button id="dashCloseBtn" class="bg-orange-700/80 hover:bg-orange-600 text-orange-50 text-xs font-semibold px-3.5 py-2 rounded-xl border border-orange-500/60 shadow-lg active:scale-95 transition flex items-center gap-1.5" title="Return to 3D Globe">
+          <span>&larr; Globe</span>
+        </button>
+      </div>
+    </div>
+    <div id="dashCardList"></div>
+  </div>
+
+  <!-- Active Layer Chips -->
+  <div id="activeLayersBar" class="fixed top-20 left-4 flex flex-wrap gap-1.5 pointer-events-none z-20 max-w-[55vw]"></div>
+
+  <!-- Earthquake Magnitude Legend Header -->
+  <div id="quakeLegend" class="fixed top-28 left-4 bg-slate-900/90 backdrop-blur-md border border-slate-700/70 rounded-2xl px-3 py-2 shadow-xl z-20 hidden pointer-events-auto">
+    <div class="text-[10px] font-semibold uppercase tracking-wider text-rose-300 mb-1.5">Earthquake Magnitude (M2.5+)</div>
+    <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-200">
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#fde047] border border-black/40"></span>2.5 – 3.4</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#fb923c] border border-black/40"></span>3.5 – 4.9</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#f43f5e] border border-black/40"></span>5.0+</span>
+    </div>
+  </div>
+
+  <!-- Guided Tour HUD -->
+  <div id="tourHud" class="fixed top-20 left-1/2 -translate-x-1/2 w-[92vw] max-w-md bg-slate-900/95 backdrop-blur-xl border border-amber-400/60 rounded-2xl p-3 shadow-2xl z-30 hidden">
+    <div class="flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-amber-300" id="tourProgress">Tour · Stop 1 of 1</div>
+        <div class="text-sm font-semibold text-white truncate" id="tourTitle">Guided Tour</div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="tourPrevBtn" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600/70 rounded-xl text-xs font-medium text-slate-200 active:scale-95 transition">Prev</button>
+        <button id="tourNextBtn" class="px-2.5 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl text-xs font-semibold active:scale-95 transition">Next</button>
+        <button id="tourExitBtn" class="px-2 py-1.5 bg-slate-800 hover:bg-rose-900/60 border border-slate-600/70 rounded-xl text-xs text-rose-300 active:scale-95 transition">&times;</button>
+      </div>
+    </div>
+    <div id="tourStopName" class="text-xs font-medium text-sky-300 mt-1.5 truncate"></div>
+    <div id="tourNarration" class="text-xs text-slate-300 mt-0.5 leading-relaxed max-h-20 overflow-y-auto"></div>
+  </div>
+
+  <!-- Info Card -->
+  <div id="infoCard" class="fixed bottom-24 left-4 right-4 max-w-md mx-auto bg-slate-900/90 backdrop-blur-xl border border-slate-700/70 rounded-2xl p-4 shadow-2xl transition-all duration-300 opacity-0 translate-y-4 pointer-events-none z-20">
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <h2 id="placeTitle" class="text-base font-semibold text-white"></h2>
+        <p id="placeCoords" class="text-[11px] font-mono text-sky-400 mt-0.5"></p>
+      </div>
+      <button id="closeCard" class="text-slate-400 hover:text-white text-lg leading-none px-1">&times;</button>
+    </div>
+    <div id="liveBadge" class="hidden mt-2 flex flex-wrap items-center gap-2 text-[11px] font-medium bg-slate-800/80 border border-slate-700/70 rounded-xl px-2.5 py-1.5 text-emerald-300"></div>
+    <p id="placeDesc" class="text-sm text-slate-300 mt-2 leading-relaxed max-h-28 overflow-y-auto"></p>
+  </div>
+
+  <!-- Bottom Live Controls -->
+  <div class="fixed bottom-6 left-0 right-0 flex flex-col items-center gap-2 z-20 pointer-events-none px-4">
+    <div id="transcript" class="text-xs text-slate-200 bg-slate-900/85 backdrop-blur border border-slate-700/50 px-3 py-1 rounded-full empty:hidden max-w-[90vw] truncate"></div>
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="stopAudioBtn" class="flex items-center gap-1.5 bg-slate-900/90 hover:bg-slate-800 border border-slate-600/70 active:scale-95 text-slate-100 font-semibold px-4 py-2.5 rounded-full shadow-lg transition text-xs">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-rose-400" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="6" y="6" width="12" height="12" rx="2"/>
+        </svg>
+        <span>Mute</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- API Key & 3D Tiles Modal -->
+  <div id="keyModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-5 w-full max-w-sm shadow-2xl space-y-3.5">
+      <div>
+        <h3 class="text-base font-semibold text-white">API Keys (Stored Locally)</h3>
+        <p class="text-[11px] text-slate-400 mt-1">Keys stay only in your browser's localStorage.</p>
+      </div>
+      <div>
+        <label class="text-[11px] font-medium text-slate-300">Gemini API Key (Required for Live Voice)</label>
+        <input id="apiKeyInput" type="password" placeholder="AIza..." class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500" />
+      </div>
+      <div>
+        <label class="text-[11px] font-medium text-slate-300">Google Maps / Map Tiles API Key (Optional for 3D Buildings)</label>
+        <input id="mapsKeyInput" type="password" placeholder="AIza... (blank = use Gemini key)" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+      </div>
+      <div>
+        <label class="text-[11px] font-medium text-slate-300">Cesium ion Token (Optional fallback)</label>
+        <input id="cesiumTokenInput" type="password" placeholder="eyJ..." class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="cancelKeyBtn" class="px-4 py-2 text-xs text-slate-300 hover:text-white">Cancel</button>
+        <button id="saveKeyBtn" class="px-4 py-2 bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold rounded-xl text-xs">Save Keys</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 1. Initialize CesiumJS Viewer with Crisp Esri World Imagery (no key needed by default!)
+    const esriImagery = new Cesium.UrlTemplateImageryProvider({
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      maximumLevel: 19,
+      credit: 'Esri World Imagery'
+    });
+    const esriTopo = new Cesium.UrlTemplateImageryProvider({
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+      maximumLevel: 19,
+      credit: 'Esri World Topo'
+    });
+    const nasaNightLights = new Cesium.UrlTemplateImageryProvider({
+      url: 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png',
+      maximumLevel: 8,
+      credit: 'NASA Earth Observatory Black Marble (VIIRS City Lights)'
+    });
+
+    const viewer = new Cesium.Viewer('cesiumContainer', {
+      baseLayer: Cesium.ImageryLayer.fromProviderAsync(Promise.resolve(esriImagery)),
+      baseLayerPicker: false,
+      geocoder: false,
+      homeButton: false,
+      sceneModePicker: false,
+      navigationHelpButton: false,
+      animation: false,
+      timeline: false,
+      fullscreenButton: false,
+      vrButton: false,
+      infoBox: false,
+      selectionIndicator: false
+    });
+
+    viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 1.5);
+    viewer.scene.globe.enableLighting = false;
+    viewer.scene.skyAtmosphere.show = true;
+
+    // Default camera view
+    viewer.camera.setView({
+      destination: Cesium.Cartesian3.fromDegrees(-40, 28, 18000000)
+    });
+
+    // DataSources for organized layer toggling
+    const pinsDS = new Cesium.CustomDataSource('pins');
+    const popDS = new Cesium.CustomDataSource('population');
+    const quakesDS = new Cesium.CustomDataSource('quakes');
+    const cablesDS = new Cesium.CustomDataSource('cables');
+    const bordersDS = new Cesium.CustomDataSource('borders');
+    const usStatesDS = new Cesium.CustomDataSource('us_states');
+    const canadaProvincesDS = new Cesium.CustomDataSource('canada_provinces');
+    const worldStatesDS = new Cesium.CustomDataSource('world_states');
+    const zoomCitiesDS = new Cesium.CustomDataSource('zoom_cities');
+    viewer.dataSources.add(pinsDS);
+    viewer.dataSources.add(popDS);
+    viewer.dataSources.add(quakesDS);
+    viewer.dataSources.add(cablesDS);
+    const landingStationsDS = new Cesium.CustomDataSource('landing_stations');
+    viewer.dataSources.add(landingStationsDS);
+    viewer.dataSources.add(bordersDS);
+    viewer.dataSources.add(usStatesDS);
+    viewer.dataSources.add(canadaProvincesDS);
+    viewer.dataSources.add(worldStatesDS);
+    viewer.dataSources.add(zoomCitiesDS);
+    const countryNamesDS = new Cesium.CustomDataSource('country_names');
+    viewer.dataSources.add(countryNamesDS);
+    const majorCitiesDS = new Cesium.CustomDataSource('major_cities');
+    viewer.dataSources.add(majorCitiesDS);
+    const customOverlayDS = new Cesium.CustomDataSource('custom_overlays');
+    viewer.dataSources.add(customOverlayDS);
+    let popPrimitive = null;
+    let popInstancesMeta = [];
+
+    let googleTileset = null;
+    let mapMode = 'satellite';
+    let showBorders = true;
+    let showPins = true;
+    let showPopulation = false;
+    let showQuakes = false;
+    let showCables = false;
+    let show3DTiles = false;
+    let popLoaded = false;
+    let cablesLoaded = false;
+    let showLandingStations = false;
+    let landingStationsLoaded = false;
+    let bordersLoaded = false;
+    let showUSStates = true;
+    let usStatesLoaded = false;
+    let showCanadaProvinces = true;
+    let canadaProvincesLoaded = false;
+    let showWorldStates = false;
+    let worldStatesLoaded = false;
+    let showCountryNames = false;
+    let countryNamesLoaded = false;
+    let showMajorCities = false;
+    let majorCitiesLoaded = false;
+    let quakeRefreshTimer = null;
+
+    // 2. Persistent Memory Helpers (localStorage)
+    const MEMORY_KEY = 'atlas_memories_v1';
+    function getMemories() {
+      try {
+        return JSON.parse(localStorage.getItem(MEMORY_KEY) || '[]');
+      } catch (_) {
+        return [];
+      }
+    }
+    function saveMemory(note) {
+      const text = String(note || '').trim();
+      if (!text) return;
+      const list = getMemories();
+      const entry = { text, date: new Date().toLocaleDateString() };
+      list.unshift(entry);
+      localStorage.setItem(MEMORY_KEY, JSON.stringify(list.slice(0, 40)));
+      renderMemories();
+    }
+    function renderMemories() {
+      const ul = document.getElementById('memoryList');
+      const list = getMemories();
+      if (list.length === 0) {
+        ul.innerHTML = '<li class="text-slate-500 italic">No memories saved yet.</li>';
+        return;
+      }
+      ul.innerHTML = list.map(m =>
+        `<li class="bg-slate-800/70 rounded-lg px-2 py-1 border border-slate-700/50">
+          <span class="text-slate-200">${m.text}</span>
+          <span class="block text-[9px] text-slate-400">${m.date}</span>
+        </li>`
+      ).join('');
+    }
+    document.getElementById('clearMemoryBtn').addEventListener('click', () => {
+      localStorage.removeItem(MEMORY_KEY);
+      renderMemories();
+    });
+    renderMemories();
+
+    // 3. Starter City Pins
+    const STARTER_PLACES = [
+      { name: "Tokyo, Japan", lat: 35.6762, lng: 139.6503, desc: "Japan's capital blends ancient shrines with futuristic skyscrapers." },
+      { name: "Paris, France", lat: 48.8566, lng: 2.3522, desc: "Known for the Eiffel Tower, the Louvre, and historic cafés." },
+      { name: "Cairo, Egypt", lat: 30.0444, lng: 31.2357, desc: "Gateway to the Great Pyramids of Giza and the Sphinx." },
+      { name: "Charleston, SC", lat: 32.7765, lng: -79.9311, desc: "Historic coastal city famous for Rainbow Row and Lowcountry cuisine." },
+      { name: "Anchorage, AK", lat: 61.2181, lng: -149.9003, desc: "Alaska's largest city surrounded by Chugach Mountains and Cook Inlet." },
+      { name: "Machu Picchu, Peru", lat: -13.1631, lng: -72.5450, desc: "15th-century Inca citadel perched high in the Andes Mountains." },
+      { name: "Reykjavik, Iceland", lat: 64.1466, lng: -21.9426, desc: "Northernmost capital powered by geothermal energy." },
+      { name: "Sydney, Australia", lat: -33.8688, lng: 151.2093, desc: "Famous for its Opera House, Harbour Bridge, and coastal beaches." }
+    ];
+
+    function addPinEntity(name, lat, lng, desc) {
+      const exists = pinsDS.entities.values.some(e => e.name === name);
+      if (exists) return;
+      pinsDS.entities.add({
+        name,
+        position: Cesium.Cartesian3.fromDegrees(Number(lng), Number(lat)),
+        point: {
+          pixelSize: 10,
+          color: Cesium.Color.fromCssColorString('#38bdf8'),
+          outlineColor: Cesium.Color.WHITE,
+          outlineWidth: 2,
+          heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+        },
+        label: {
+          text: name,
+          font: '12px sans-serif',
+          fillColor: Cesium.Color.WHITE,
+          outlineColor: Cesium.Color.BLACK,
+          outlineWidth: 3,
+          style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+          verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+          pixelOffset: new Cesium.Cartesian2(0, -14),
+          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 12000000)
+        },
+        properties: { desc }
+      });
+    }
+    STARTER_PLACES.forEach(p => addPinEntity(p.name, p.lat, p.lng, p.desc));
+
+    // Click handler for pins & population bars
+    const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+    handler.setInputAction((click) => {
+      const picked = viewer.scene.pick(click.position);
+      if (Cesium.defined(picked) && typeof picked.id === 'string' && picked.id.startsWith('pop_')) {
+        const meta = popInstancesMeta.find(m => m.id === picked.id);
+        if (meta) {
+          showPlaceOnGlobe(meta.name, meta.lat, meta.lng, `Population: ${meta.pop.toLocaleString()}`, 450000);
+          return;
+        }
+      }
+      if (Cesium.defined(picked) && picked.id && picked.id.position) {
+        const entity = picked.id;
+        const carto = Cesium.Cartographic.fromCartesian(entity.position.getValue(Cesium.JulianDate.now()));
+        const lat = Cesium.Math.toDegrees(carto.latitude);
+        const lng = Cesium.Math.toDegrees(carto.longitude);
+        const desc = entity.properties && entity.properties.desc ? entity.properties.desc.getValue() : '';
+        showPlaceOnGlobe(entity.name || 'Location', lat, lng, desc, 65000);
+      }
+    }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+    // 4. Google Photorealistic 3D Tiles Loader (Option B!)
+    async function enableGoogle3DTiles(enabled) {
+      show3DTiles = enabled;
+      document.getElementById('toggle3DTiles').checked = enabled;
+      if (!enabled) {
+        if (googleTileset) googleTileset.show = false;
+        viewer.scene.globe.show = true;
+        renderActiveLayerChips();
+        return;
+      }
+
+      const mapsKey = localStorage.getItem('google_maps_key') || localStorage.getItem('gemini_api_key') || '';
+      const cesiumToken = localStorage.getItem('cesium_ion_token') || '';
+      if (cesiumToken) Cesium.Ion.defaultAccessToken = cesiumToken;
+
+      if (googleTileset) {
+        googleTileset.show = true;
+        viewer.scene.globe.show = false;
+        setStatus('Google 3D Buildings Active', 'bg-emerald-400');
+        renderActiveLayerChips();
+        return;
+      }
+
+      try {
+        setStatus('Loading Google Photorealistic 3D Tiles...', 'bg-emerald-400 animate-pulse');
+        const options = { onlyUsingWithGoogleGeocoder: false };
+        if (mapsKey && !cesiumToken) {
+          options.key = mapsKey;
+        }
+        googleTileset = await Cesium.createGooglePhotorealistic3DTileset(options);
+        viewer.scene.primitives.add(googleTileset);
+        viewer.scene.globe.show = false;
+        setStatus('Google 3D Buildings Active!', 'bg-emerald-400');
+      } catch (err) {
+        show3DTiles = false;
+        document.getElementById('toggle3DTiles').checked = false;
+        viewer.scene.globe.show = true;
+        setStatus('Enable Map Tiles API for 3D Buildings', 'bg-amber-400');
+        document.getElementById('transcript').textContent = 'Tip: Add a Google Maps key (Map Tiles API enabled) in Key settings';
+      }
+      renderActiveLayerChips();
+    }
+
+    // 5. Full Global Cities 3D Raised Bars Population Layer (includes Alaska & remote towns!)
+    const ALASKA_AND_SPARSE_EXTRAS = [
+      { city: "Anchorage, AK", lat: 61.2181, lng: -149.9003, pop: 288000 },
+      { city: "Fairbanks, AK", lat: 64.8378, lng: -147.7164, pop: 32500 },
+      { city: "Juneau, AK", lat: 58.3019, lng: -134.4197, pop: 32000 },
+      { city: "Wasilla, AK", lat: 61.5814, lng: -149.4394, pop: 9500 },
+      { city: "Sitka, AK", lat: 57.0531, lng: -135.3300, pop: 8400 },
+      { city: "Ketchikan, AK", lat: 55.3422, lng: -131.6461, pop: 8100 },
+      { city: "Kenai, AK", lat: 60.5544, lng: -151.2583, pop: 7400 },
+      { city: "Kodiak, AK", lat: 57.7900, lng: -152.4072, pop: 5500 },
+      { city: "Bethel, AK", lat: 60.7922, lng: -161.7558, pop: 6300 },
+      { city: "Utqiagvik (Barrow), AK", lat: 71.2906, lng: -156.7886, pop: 4900 },
+      { city: "Nome, AK", lat: 64.5011, lng: -165.4064, pop: 3600 },
+      { city: "Kotzebue, AK", lat: 66.8983, lng: -162.5964, pop: 3100 },
+      { city: "Dillingham, AK", lat: 59.0397, lng: -158.4575, pop: 2200 },
+      { city: "Valdez, AK", lat: 61.1308, lng: -146.3483, pop: 3900 },
+      { city: "Homer, AK", lat: 59.6425, lng: -151.5483, pop: 5800 }
+    ];
+
+    function popColor(pop) {
+      if (pop >= 5000000) return Cesium.Color.fromCssColorString('#f43f5e').withAlpha(0.92);
+      if (pop >= 1000000) return Cesium.Color.fromCssColorString('#fb923c').withAlpha(0.88);
+      if (pop >= 250000)  return Cesium.Color.fromCssColorString('#facc15').withAlpha(0.85);
+      if (pop >= 50000)   return Cesium.Color.fromCssColorString('#38bdf8').withAlpha(0.85);
+      return Cesium.Color.fromCssColorString('#2dd4bf').withAlpha(0.85);
+    }
+
+    function createPopGeometryInstance(name, lat, lng, pop) {
+      const p = Math.max(1000, Number(pop) || 5000);
+      // Logarithmic height with guaranteed minimum so Alaska & remote towns stand out clearly
+      const heightMeters = Math.max(42500, Math.pow(Math.log10(p) - 2.3, 2.25) * 26000);
+      const widthMeters = p >= 5000000 ? 28000 : p >= 1000000 ? 22000 : p >= 250000 ? 17000 : 13000;
+      const modelMatrix = Cesium.Transforms.eastNorthUpToFixedFrame(
+        Cesium.Cartesian3.fromDegrees(Number(lng), Number(lat), heightMeters / 2)
+      );
+      const idKey = `pop_${popInstancesMeta.length}`;
+      popInstancesMeta.push({ id: idKey, name, lat: Number(lat), lng: Number(lng), pop: p });
+      return new Cesium.GeometryInstance({
+        id: idKey,
+        geometry: Cesium.BoxGeometry.fromDimensions({
+          dimensions: new Cesium.Cartesian3(widthMeters, widthMeters, heightMeters),
+          vertexFormat: Cesium.PerInstanceColorAppearance.VERTEX_FORMAT
+        }),
+        modelMatrix,
+        attributes: {
+          color: Cesium.ColorGeometryInstanceAttribute.fromColor(popColor(p))
+        }
+      });
+    }
+
+    async function ensurePopulationLoaded() {
+      if (popLoaded && popPrimitive) {
+        popPrimitive.show = true;
+        return;
+      }
+      setStatus('Building batched 3D population bars...', 'bg-amber-400 animate-pulse');
+      popInstancesMeta = [];
+      const instances = [];
+
+      // Always include Alaska & sparse remote towns first
+      ALASKA_AND_SPARSE_EXTRAS.forEach(c => {
+        instances.push(createPopGeometryInstance(c.city, c.lat, c.lng, c.pop));
+      });
+
+      // Include starter major global hubs so they always show tall bars even offline
+      STARTER_PLACES.forEach(p => {
+        const estPop = p.name.includes('Tokyo') ? 14000000 :
+                       p.name.includes('Cairo') ? 10000000 :
+                       p.name.includes('Sydney') ? 5300000 :
+                       p.name.includes('Paris') ? 2160000 :
+                       p.name.includes('Anchorage') ? 288000 :
+                       p.name.includes('Charleston') ? 155000 :
+                       p.name.includes('Reykjavik') ? 140000 : 5000;
+        instances.push(createPopGeometryInstance(p.name, p.lat, p.lng, estPop));
+      });
+
+      // Load Top 1,000 US Cities WITH REAL POPULATION (fixes missing states & adds Denver, Colorado Springs, Aurora, Fort Collins, Boulder, etc.)
+      try {
+        const usRes = await fetch('https://gist.githubusercontent.com/Miserlou/c5cd8364bf9b2420bb29/raw/cities.json');
+        const usCities = await usRes.json();
+        for (const c of usCities) {
+          if (!c || c.latitude == null || c.longitude == null) continue;
+          const popNum = Number(c.population) || 50000;
+          instances.push(createPopGeometryInstance(`${c.city}, ${c.state}`, Number(c.latitude), Number(c.longitude), popNum));
+        }
+      } catch (_) {}
+
+      // Also load ~2,000 global cities so the rest of the world is richly populated inside the same single batched Primitive!
+      try {
+        const url = 'https://raw.githubusercontent.com/lutangar/cities.json/master/cities.json';
+        const res = await fetch(url);
+        const cities = await res.json();
+        const step = Math.max(1, Math.floor(cities.length / 2000));
+        for (let i = 0; i < cities.length; i += step) {
+          const c = cities[i];
+          if (!c || !c.lat || !c.lng) continue;
+          const latNum = Number(c.lat), lngNum = Number(c.lng);
+          if (Number.isNaN(latNum) || Number.isNaN(lngNum)) continue;
+          instances.push(createPopGeometryInstance(c.name || 'City', latNum, lngNum, 120000));
+        }
+      } catch (e) {
+        // Offline fallback: starter + Alaska + US bars still render
+      }
+
+      if (popPrimitive) {
+        viewer.scene.primitives.remove(popPrimitive);
+        popPrimitive = null;
+      }
+
+      popPrimitive = new Cesium.Primitive({
+        geometryInstances: instances,
+        appearance: new Cesium.PerInstanceColorAppearance({
+          translucent: false,
+          closed: true,
+          flat: false
+        }),
+        asynchronous: false
+      });
+      viewer.scene.primitives.add(popPrimitive);
+      popPrimitive.show = showPopulation;
+      popLoaded = true;
+      setStatus(`3D Pop Bars Ready (${instances.length} cities)`, 'bg-amber-400');
+    }
+
+    // 6. Country Borders, US State Borders & World States (drawn as crisp Polylines so they ALWAYS show!)
+    function convertPolygonsToPolylines(geoJson, targetDS, color, width) {
+      const features = geoJson.features || [];
+      for (const f of features) {
+        const g = f && f.geometry;
+        if (!g || !g.coordinates) continue;
+        const polys = g.type === 'Polygon' ? [g.coordinates] :
+                      g.type === 'MultiPolygon' ? g.coordinates : [];
+        for (const poly of polys) {
+          for (const ring of poly) {
+            if (!ring || ring.length < 2) continue;
+            const degrees = [];
+            for (const pt of ring) {
+              if (pt && pt.length >= 2) degrees.push(pt[0], pt[1]);
+            }
+            if (degrees.length >= 4) {
+              targetDS.entities.add({
+                polyline: {
+                  positions: Cesium.Cartesian3.fromDegreesArray(degrees),
+                  width,
+                  material: color,
+                  clampToGround: true
+                }
+              });
+            }
+          }
+        }
+      }
+    }
+
+    async function ensureBordersLoaded() {
+      if (bordersLoaded) return;
+      try {
+        const res = await fetch('https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json');
+        const geo = await res.json();
+        convertPolygonsToPolylines(geo, bordersDS, Cesium.Color.BLACK.withAlpha(0.85), 1.0);
+        bordersDS.show = showBorders;
+        bordersLoaded = true;
+        applyBorderThemeForMode();
+      } catch (_) {}
+    }
+    ensureBordersLoaded();
+
+    async function ensureUSStatesLoaded() {
+      if (usStatesLoaded) return;
+      try {
+        const res = await fetch('https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json');
+        const geo = await res.json();
+        convertPolygonsToPolylines(geo, usStatesDS, Cesium.Color.BLACK.withAlpha(0.8), 1.0);
+        usStatesDS.show = showUSStates;
+        usStatesLoaded = true;
+        applyBorderThemeForMode();
+      } catch (_) {}
+    }
+    ensureUSStatesLoaded();
+
+    async function ensureCanadaProvincesLoaded() {
+      if (canadaProvincesLoaded) return;
+      try {
+        const res = await fetch('https://raw.githubusercontent.com/codeforamerica/click_that_hood/master/public/data/canada.geojson');
+        if (res.ok) {
+          const geo = await res.json();
+          convertPolygonsToPolylines(geo, canadaProvincesDS, Cesium.Color.BLACK.withAlpha(0.78), 0.95);
+        }
+      } catch (_) {}
+      // Add clean province & territory labels
+      const CANADA_LABELS = [
+        ["British Columbia", 53.7, -127.6], ["Alberta", 53.9, -116.5], ["Saskatchewan", 52.9, -106.4],
+        ["Manitoba", 53.8, -98.8], ["Ontario", 51.3, -85.3], ["Quebec", 52.9, -73.5],
+        ["New Brunswick", 46.5, -66.1], ["Nova Scotia", 44.7, -63.7], ["Prince Edward Island", 46.5, -63.4],
+        ["Newfoundland & Labrador", 53.1, -57.7], ["Yukon", 64.2, -135.0],
+        ["Northwest Territories", 64.8, -124.8], ["Nunavut", 70.3, -83.1]
+      ];
+      CANADA_LABELS.forEach(([nm, la, ln]) => {
+        canadaProvincesDS.entities.add({
+          name: nm,
+          position: Cesium.Cartesian3.fromDegrees(ln, la),
+          label: {
+            text: nm,
+            font: '600 18px system-ui, -apple-system, sans-serif',
+            scale: 0.48,
+            fillColor: Cesium.Color.fromCssColorString('#fecaca'),
+            outlineColor: Cesium.Color.BLACK,
+            outlineWidth: 4,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+            showBackground: true,
+            backgroundColor: Cesium.Color.fromCssColorString('#020617').withAlpha(0.5),
+            backgroundPadding: new Cesium.Cartesian2(5, 2),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 7500000),
+            heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+          },
+          properties: { desc: `Canadian Province / Territory: ${nm}` }
+        });
+      });
+      canadaProvincesDS.show = showCanadaProvinces;
+      canadaProvincesLoaded = true;
+      applyBorderThemeForMode();
+    }
+    ensureCanadaProvincesLoaded();
+
+    // Zoom-in-only extra cities (only appear when zoomed in closer than ~1,400 km)
+    function loadZoomOnlyCities() {
+      const ZOOM_DIST = 1400000;
+      const ZOOM_CITIES = [
+        // Gaza & West Bank
+        ["Gaza City", 31.5017, 34.4668, "Gaza Strip"],
+        ["Khan Younis", 31.3462, 34.3063, "Gaza Strip"],
+        ["Rafah", 31.2969, 34.2435, "Gaza Strip"],
+        ["Deir al-Balah", 31.4167, 34.3500, "Gaza Strip"],
+        ["Jabalia", 31.5281, 34.4831, "Gaza Strip"],
+        ["Ramallah", 31.9038, 35.2034, "West Bank"],
+        ["Bethlehem", 31.7054, 35.2024, "West Bank"],
+        ["Hebron", 31.5326, 35.0998, "West Bank"],
+        ["Nablus", 32.2211, 35.2544, "West Bank"],
+        ["Jericho", 31.8667, 35.4500, "West Bank"],
+        ["Jenin", 32.4607, 35.3000, "West Bank"],
+        ["Tulkarm", 32.3104, 35.0286, "West Bank"],
+        ["Qalqilya", 32.1897, 34.9706, "West Bank"],
+        // Additional US Regional & Mid-Sized Cities
+        ["Asheville, NC", 35.5951, -82.5515, "USA"],
+        ["Durham, NC", 35.9940, -78.8986, "USA"],
+        ["Fayetteville, NC", 35.0527, -78.8784, "USA"],
+        ["Greensboro, NC", 36.0726, -79.7920, "USA"],
+        ["Winston-Salem, NC", 36.0999, -80.2442, "USA"],
+        ["Hilton Head, SC", 32.2163, -80.7526, "USA"],
+        ["Florence, SC", 34.1954, -79.7626, "USA"],
+        ["Rock Hill, SC", 34.9249, -81.0251, "USA"],
+        ["Mount Pleasant, SC", 32.8323, -79.8284, "USA"],
+        ["Summerville, SC", 33.0185, -80.1756, "USA"],
+        ["Augusta, GA", 33.4735, -82.0105, "USA"],
+        ["Macon, GA", 32.8407, -83.6324, "USA"],
+        ["Columbus, GA", 32.4610, -84.9877, "USA"],
+        ["Athens, GA", 33.9519, -83.3576, "USA"],
+        ["Tallahassee, FL", 30.4383, -84.2807, "USA"],
+        ["Pensacola, FL", 30.4213, -87.2169, "USA"],
+        ["Fort Lauderdale, FL", 26.1224, -80.1373, "USA"],
+        ["Sarasota, FL", 27.3364, -82.5307, "USA"],
+        ["St. Augustine, FL", 29.9012, -81.3124, "USA"],
+        ["Key West, FL", 24.5551, -81.7800, "USA"],
+        ["Chattanooga, TN", 35.0456, -85.3097, "USA"],
+        ["Knoxville, TN", 35.9606, -83.9207, "USA"],
+        ["Memphis, TN", 35.1495, -90.0490, "USA"],
+        ["Birmingham, AL", 33.5186, -86.8104, "USA"],
+        ["Mobile, AL", 30.6954, -88.0399, "USA"],
+        ["Huntsville, AL", 34.7304, -86.5861, "USA"],
+        ["Baton Rouge, LA", 30.4515, -91.1871, "USA"],
+        ["Shreveport, LA", 32.5252, -93.7502, "USA"],
+        ["Little Rock, AR", 34.7465, -92.2896, "USA"],
+        ["Louisville, KY", 38.2527, -85.7585, "USA"],
+        ["Lexington, KY", 38.0406, -84.5037, "USA"],
+        ["Norfolk, VA", 36.8508, -76.2859, "USA"],
+        ["Roanoke, VA", 37.2710, -79.9414, "USA"],
+        ["Charlottesville, VA", 38.0293, -78.4767, "USA"],
+        ["Annapolis, MD", 38.9784, -76.4922, "USA"],
+        ["Harrisburg, PA", 40.2732, -76.8867, "USA"],
+        ["Albany, NY", 42.6526, -73.7562, "USA"],
+        ["Syracuse, NY", 43.0481, -76.1474, "USA"],
+        ["Rochester, NY", 43.1566, -77.6088, "USA"],
+        ["Burlington, VT", 44.4759, -73.2121, "USA"],
+        ["Manchester, NH", 42.9956, -71.4548, "USA"],
+        ["Worcester, MA", 42.2626, -71.8023, "USA"],
+        ["New Haven, CT", 41.3083, -72.9279, "USA"],
+        ["Hartford, CT", 41.7658, -72.6734, "USA"],
+        ["Des Moines, IA", 41.5868, -93.6250, "USA"],
+        ["Lincoln, NE", 40.8136, -96.7026, "USA"],
+        ["Wichita, KS", 37.6872, -97.3301, "USA"],
+        ["Tulsa, OK", 36.1540, -95.9928, "USA"],
+        ["Oklahoma City, OK", 35.4676, -97.5164, "USA"],
+        ["El Paso, TX", 31.7619, -106.4850, "USA"],
+        ["Fort Worth, TX", 32.7555, -97.3308, "USA"],
+        ["Corpus Christi, TX", 27.8006, -97.3964, "USA"],
+        ["Lubbock, TX", 33.5779, -101.8552, "USA"],
+        ["Santa Fe, NM", 35.6870, -105.9378, "USA"],
+        ["Colorado Springs, CO", 38.8339, -104.8214, "USA"],
+        ["Boulder, CO", 40.0150, -105.2705, "USA"],
+        ["Fort Collins, CO", 40.5853, -105.0844, "USA"],
+        ["Flagstaff, AZ", 35.1983, -111.6513, "USA"],
+        ["Reno, NV", 39.5296, -119.8138, "USA"],
+        ["Fresno, CA", 36.7378, -119.7871, "USA"],
+        ["Santa Barbara, CA", 34.4208, -119.6982, "USA"],
+        ["San Jose, CA", 37.3382, -121.8863, "USA"],
+        ["Oakland, CA", 37.8044, -122.2712, "USA"],
+        ["Long Beach, CA", 33.7701, -118.1937, "USA"],
+        ["Eugene, OR", 44.0521, -123.0868, "USA"],
+        ["Spokane, WA", 47.6588, -117.4260, "USA"],
+        ["Tacoma, WA", 47.2529, -122.4443, "USA"],
+        ["Bozeman, MT", 45.6770, -111.0429, "USA"],
+        ["Billings, MT", 45.7833, -108.5007, "USA"],
+        ["Fargo, ND", 46.8772, -96.7898, "USA"],
+        ["Sioux Falls, SD", 43.5446, -96.7311, "USA"],
+        ["Madison, WI", 43.0731, -89.4012, "USA"],
+        ["Green Bay, WI", 44.5133, -88.0133, "USA"],
+        ["Grand Rapids, MI", 42.9634, -85.6681, "USA"],
+        ["Ann Arbor, MI", 42.2808, -83.7430, "USA"],
+        ["Indianapolis, IN", 39.7684, -86.1581, "USA"],
+        ["Columbus, OH", 39.9612, -82.9988, "USA"],
+        ["Dayton, OH", 39.7589, -84.1916, "USA"]
+      ];
+      ZOOM_CITIES.forEach(([nm, la, ln, region]) => {
+        zoomCitiesDS.entities.add({
+          name: nm,
+          position: Cesium.Cartesian3.fromDegrees(ln, la),
+          point: {
+            pixelSize: 5,
+            color: Cesium.Color.fromCssColorString('#38bdf8'),
+            outlineColor: Cesium.Color.BLACK,
+            outlineWidth: 1.2,
+            heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, ZOOM_DIST)
+          },
+          label: {
+            text: nm,
+            font: '500 17px system-ui, -apple-system, sans-serif',
+            scale: 0.46,
+            fillColor: Cesium.Color.fromCssColorString('#e0f2fe'),
+            outlineColor: Cesium.Color.BLACK,
+            outlineWidth: 3.5,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+            showBackground: true,
+            backgroundColor: Cesium.Color.fromCssColorString('#0f172a').withAlpha(0.72),
+            backgroundPadding: new Cesium.Cartesian2(5, 2),
+            verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+            pixelOffset: new Cesium.Cartesian2(0, -7),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, ZOOM_DIST),
+            heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+          },
+          properties: { desc: `${nm} (${region})` }
+        });
+      });
+    }
+    loadZoomOnlyCities();
+
+    async function ensureWorldStatesLoaded() {
+      if (worldStatesLoaded) return;
+      try {
+        setStatus('Loading world states/provinces (lightweight)...', 'bg-fuchsia-400 animate-pulse');
+        const res = await fetch('https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_1_states_provinces_lines.geojson');
+        const geo = await res.json();
+        let added = 0;
+        for (const f of (geo.features || [])) {
+          const g = f && f.geometry;
+          if (!g || !g.coordinates) continue;
+          const lines = g.type === 'LineString' ? [g.coordinates] :
+                        g.type === 'MultiLineString' ? g.coordinates : [];
+          for (const line of lines) {
+            if (!line || line.length < 2) continue;
+            const degrees = [];
+            const step = line.length > 80 ? Math.ceil(line.length / 40) : 1;
+            for (let i = 0; i < line.length; i += step) {
+              const pt = line[i];
+              if (pt && pt.length >= 2) degrees.push(pt[0], pt[1]);
+            }
+            const last = line[line.length - 1];
+            if (last && last.length >= 2) degrees.push(last[0], last[1]);
+            if (degrees.length >= 4) {
+              worldStatesDS.entities.add({
+                polyline: {
+                  positions: Cesium.Cartesian3.fromDegreesArray(degrees),
+                  width: 0.75,
+                  material: Cesium.Color.BLACK.withAlpha(0.75),
+                  clampToGround: true
+                }
+              });
+              added++;
+            }
+          }
+        }
+        worldStatesDS.show = showWorldStates;
+        worldStatesLoaded = true;
+        applyBorderThemeForMode();
+        setStatus(`World states loaded (${added} lines)`, 'bg-fuchsia-400');
+      } catch (_) {
+        setStatus('World states dataset unavailable', 'bg-amber-400');
+      }
+    }
+
+    const WORLD_CAPITALS_FALLBACK = [
+      { name: "Washington, D.C.", country: "USA", lat: 38.9072, lng: -77.0369 },
+      { name: "Ottawa", country: "Canada", lat: 45.4215, lng: -75.6972 },
+      { name: "Mexico City", country: "Mexico", lat: 19.4326, lng: -99.1332 },
+      { name: "London", country: "UK", lat: 51.5074, lng: -0.1278 },
+      { name: "Paris", country: "France", lat: 48.8566, lng: 2.3522 },
+      { name: "Berlin", country: "Germany", lat: 52.5200, lng: 13.4050 },
+      { name: "Madrid", country: "Spain", lat: 40.4168, lng: -3.7038 },
+      { name: "Rome", country: "Italy", lat: 41.9028, lng: 12.4964 },
+      { name: "Moscow", country: "Russia", lat: 55.7558, lng: 37.6173 },
+      { name: "Cairo", country: "Egypt", lat: 30.0444, lng: 31.2357 },
+      { name: "Nairobi", country: "Kenya", lat: -1.2921, lng: 36.8219 },
+      { name: "Pretoria", country: "South Africa", lat: -25.7479, lng: 28.2293 },
+      { name: "Tokyo", country: "Japan", lat: 35.6762, lng: 139.6503 },
+      { name: "Beijing", country: "China", lat: 39.9042, lng: 116.4074 },
+      { name: "New Delhi", country: "India", lat: 28.6139, lng: 77.2090 },
+      { name: "Seoul", country: "South Korea", lat: 37.5665, lng: 126.9780 },
+      { name: "Bangkok", country: "Thailand", lat: 13.7563, lng: 100.5018 },
+      { name: "Jakarta", country: "Indonesia", lat: -6.2088, lng: 106.8456 },
+      { name: "Canberra", country: "Australia", lat: -35.2809, lng: 149.1300 },
+      { name: "Wellington", country: "New Zealand", lat: -41.2865, lng: 174.7762 },
+      { name: "Brasília", country: "Brazil", lat: -15.7975, lng: -47.8919 },
+      { name: "Buenos Aires", country: "Argentina", lat: -34.6037, lng: -58.3816 },
+      { name: "Bogotá", country: "Colombia", lat: 4.7110, lng: -74.0721 },
+      { name: "Lima", country: "Peru", lat: -12.0464, lng: -77.0428 },
+      { name: "Santiago", country: "Chile", lat: -33.4489, lng: -70.6693 },
+      { name: "Riyadh", country: "Saudi Arabia", lat: 24.7136, lng: 46.6753 },
+      { name: "Ankara", country: "Turkey", lat: 39.9334, lng: 32.8597 },
+      { name: "Reykjavik", country: "Iceland", lat: 64.1466, lng: -21.9426 }
+    ];
+
+    function addMajorCityEntity(name, lat, lng, isCapital, desc) {
+      majorCitiesDS.entities.add({
+        name,
+        position: Cesium.Cartesian3.fromDegrees(Number(lng), Number(lat)),
+        point: {
+          pixelSize: isCapital ? 8 : 5,
+          color: Cesium.Color.fromCssColorString(isCapital ? '#facc15' : '#e2e8f0'),
+          outlineColor: Cesium.Color.BLACK,
+          outlineWidth: 1.5,
+          heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
+          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, isCapital ? 24000000 : 18000000)
+        },
+        label: {
+          text: isCapital ? `★ ${name}` : name,
+          font: isCapital ? '600 20px system-ui, -apple-system, sans-serif' : '500 18px system-ui, -apple-system, sans-serif',
+          scale: isCapital ? 0.55 : 0.48,
+          fillColor: Cesium.Color.fromCssColorString(isCapital ? '#fef08a' : '#f8fafc'),
+          outlineColor: Cesium.Color.BLACK,
+          outlineWidth: 4,
+          style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+          showBackground: true,
+          backgroundColor: Cesium.Color.fromCssColorString(isCapital ? '#422006' : '#0f172a').withAlpha(0.78),
+          backgroundPadding: new Cesium.Cartesian2(6, 3),
+          verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+          pixelOffset: new Cesium.Cartesian2(0, -8),
+          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, isCapital ? 16000000 : 8000000),
+          heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+        },
+        properties: { desc: desc || (isCapital ? `Capital city: ${name}` : `Major city: ${name}`) }
+      });
+    }
+
+    async function ensureMajorCitiesLoaded() {
+      if (majorCitiesLoaded) {
+        majorCitiesDS.show = showMajorCities;
+        return;
+      }
+      setStatus('Loading major cities & world capitals...', 'bg-yellow-400 animate-pulse');
+      const addedCapitals = new Set();
+      let count = 0;
+
+      // 1. Load world capitals from Natural Earth / GitHub GeoJSON
+      try {
+        const res = await fetch('https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_populated_places.geojson');
+        if (res.ok) {
+          const geo = await res.json();
+          for (const f of (geo.features || [])) {
+            const p = f.properties || {};
+            const g = f.geometry;
+            if (!g || g.type !== 'Point' || !Array.isArray(g.coordinates)) continue;
+            const [lng, lat] = g.coordinates;
+            const name = p.NAME || p.name;
+            if (!name) continue;
+            const isCap = p.ADM0CAP === 1 || p.FEATURECLA === 'Admin-0 capital' || p.FEATURECLA === 'Admin-0 capital alt';
+            const country = p.ADM0NAME || '';
+            addMajorCityEntity(name, lat, lng, isCap, isCap ? `Capital of ${country}` : `Major city in ${country}`);
+            if (isCap) addedCapitals.add(name.toLowerCase());
+            count++;
+          }
+        }
+      } catch (_) {}
+
+      // Fallback capitals if offline
+      if (count === 0) {
+        WORLD_CAPITALS_FALLBACK.forEach(c => {
+          addMajorCityEntity(c.name, c.lat, c.lng, true, `Capital of ${c.country}`);
+          addedCapitals.add(c.name.toLowerCase());
+          count++;
+        });
+      }
+
+      // 2. Also add top 150 largest US cities (with offline fallback)
+      const US_MAJOR_FALLBACK = [
+        ["New York, NY", 40.7128, -74.0060], ["Los Angeles, CA", 34.0522, -118.2437],
+        ["Chicago, IL", 41.8781, -87.6298], ["Houston, TX", 29.7604, -95.3698],
+        ["Phoenix, AZ", 33.4484, -112.0740], ["Philadelphia, PA", 39.9526, -75.1652],
+        ["San Antonio, TX", 29.4241, -98.4936], ["San Diego, CA", 32.7157, -117.1611],
+        ["Dallas, TX", 32.7767, -96.7970], ["Austin, TX", 30.2672, -97.7431],
+        ["San Francisco, CA", 37.7749, -122.4194], ["Seattle, WA", 47.6062, -122.3321],
+        ["Denver, CO", 39.7392, -104.9903], ["Boston, MA", 42.3601, -71.0589],
+        ["Atlanta, GA", 33.7490, -84.3880], ["Miami, FL", 25.7617, -80.1918],
+        ["Charleston, SC", 32.7765, -79.9311], ["Charlotte, NC", 35.2271, -80.8431],
+        ["Nashville, TN", 36.1627, -86.7816], ["Las Vegas, NV", 36.1699, -115.1398],
+        ["Portland, OR", 45.5152, -122.6784], ["Detroit, MI", 42.3314, -83.0458],
+        ["Minneapolis, MN", 44.9778, -93.2650], ["New Orleans, LA", 29.9511, -90.0715],
+        ["Salt Lake City, UT", 40.7608, -111.8910], ["Anchorage, AK", 61.2181, -149.9003],
+        ["Honolulu, HI", 21.3069, -157.8583]
+      ];
+      let usLoaded = 0;
+      try {
+        const usRes = await fetch('https://gist.githubusercontent.com/Miserlou/c5cd8364bf9b2420bb29/raw/cities.json');
+        if (usRes.ok) {
+          const usCities = await usRes.json();
+          for (const c of usCities.slice(0, 400)) {
+            if (!c || c.latitude == null || c.longitude == null) continue;
+            if (addedCapitals.has(String(c.city || '').toLowerCase())) continue;
+            addMajorCityEntity(`${c.city}, ${c.state}`, c.latitude, c.longitude, false, `Major US city (Pop: ${Number(c.population || 0).toLocaleString()})`);
+            usLoaded++;
+            count++;
+          }
+        }
+      } catch (_) {}
+      if (usLoaded === 0) {
+        US_MAJOR_FALLBACK.forEach(([nm, la, ln]) => {
+          addMajorCityEntity(nm, la, ln, false, `Major US city: ${nm}`);
+          count++;
+        });
+      }
+
+      // 3. Guaranteed popular US cities (especially East Coast & regional hubs)
+      const EXTRA_US_CITIES = [
+        ["Savannah, GA", 32.0809, -81.0912], ["Myrtle Beach, SC", 33.6891, -78.8867],
+        ["Columbia, SC", 34.0007, -81.0348], ["Greenville, SC", 34.8526, -82.3940],
+        ["Wilmington, NC", 34.2104, -77.8868], ["Raleigh, NC", 35.7796, -78.6382],
+        ["Richmond, VA", 37.5407, -77.4360], ["Virginia Beach, VA", 36.8529, -75.9780],
+        ["Baltimore, MD", 39.2904, -76.6122], ["Providence, RI", 41.8240, -71.4128],
+        ["Portland, ME", 43.6591, -70.2568], ["Buffalo, NY", 42.8864, -78.8784],
+        ["Pittsburgh, PA", 40.4406, -79.9959], ["Orlando, FL", 28.5383, -81.3792],
+        ["Tampa, FL", 27.9506, -82.4572], ["Jacksonville, FL", 30.3322, -81.6557],
+        ["St. Louis, MO", 38.6270, -90.1994], ["Kansas City, MO", 39.0997, -94.5786],
+        ["Omaha, NE", 41.2565, -95.9345], ["Boise, ID", 43.6150, -116.2023],
+        ["Albuquerque, NM", 35.0844, -106.6504], ["Tucson, AZ", 32.2226, -110.9747],
+        ["Sacramento, CA", 38.5816, -121.4944], ["Milwaukee, WI", 43.0389, -87.9065],
+        ["Cleveland, OH", 41.4993, -81.6944], ["Cincinnati, OH", 39.1031, -84.5120]
+      ];
+      for (const [nm, la, ln] of EXTRA_US_CITIES) {
+        const key = nm.split(',')[0].trim().toLowerCase();
+        if (addedCapitals.has(key)) continue;
+        addMajorCityEntity(nm, la, ln, false, `Major US city: ${nm}`);
+        addedCapitals.add(key);
+        count++;
+      }
+
+      // 4. Major Middle East cities
+      const MIDDLE_EAST_CITIES = [
+        ["Dubai", "UAE", 25.2048, 55.2708, false],
+        ["Abu Dhabi", "UAE", 24.4539, 54.3773, true],
+        ["Sharjah", "UAE", 25.3463, 55.4209, false],
+        ["Doha", "Qatar", 25.2854, 51.5310, true],
+        ["Riyadh", "Saudi Arabia", 24.7136, 46.6753, true],
+        ["Jeddah", "Saudi Arabia", 21.4858, 39.1925, false],
+        ["Mecca", "Saudi Arabia", 21.3891, 39.8579, false],
+        ["Medina", "Saudi Arabia", 24.5247, 39.5692, false],
+        ["Dammam", "Saudi Arabia", 26.4207, 50.0888, false],
+        ["Kuwait City", "Kuwait", 29.3759, 47.9774, true],
+        ["Manama", "Bahrain", 26.2285, 50.5860, true],
+        ["Muscat", "Oman", 23.5880, 58.3829, true],
+        ["Amman", "Jordan", 31.9454, 35.9284, true],
+        ["Jerusalem", "Israel/Palestine", 31.7683, 35.2137, true],
+        ["Tel Aviv", "Israel", 32.0853, 34.7818, false],
+        ["Beirut", "Lebanon", 33.8938, 35.5018, true],
+        ["Damascus", "Syria", 33.5138, 36.2765, true],
+        ["Baghdad", "Iraq", 33.3152, 44.3661, true],
+        ["Basra", "Iraq", 30.5085, 47.7804, false],
+        ["Erbil", "Iraq", 36.1911, 44.0092, false],
+        ["Tehran", "Iran", 35.6892, 51.3890, true],
+        ["Isfahan", "Iran", 32.6546, 51.6680, false],
+        ["Mashhad", "Iran", 36.2605, 59.6168, false],
+        ["Istanbul", "Turkey", 41.0082, 28.9784, false],
+        ["Ankara", "Turkey", 39.9334, 32.8597, true],
+        ["Izmir", "Turkey", 38.4237, 27.1428, false],
+        ["Sana'a", "Yemen", 15.3694, 44.1910, true],
+        ["Aden", "Yemen", 12.7855, 45.0187, false],
+        ["Alexandria", "Egypt", 31.2001, 29.9187, false]
+      ];
+      for (const [nm, country, la, ln, isCap] of MIDDLE_EAST_CITIES) {
+        const key = nm.toLowerCase();
+        if (addedCapitals.has(key)) continue;
+        addMajorCityEntity(nm, la, ln, isCap, `${isCap ? 'Capital' : 'Major city'} in ${country}`);
+        addedCapitals.add(key);
+        count++;
+      }
+
+      majorCitiesDS.show = showMajorCities;
+      majorCitiesLoaded = true;
+      setStatus(`Loaded ${count} cities & capitals`, 'bg-yellow-400');
+    }
+
+    const KEY_COUNTRY_AND_REGION_LABELS = [
+      ["United States", 39.8, -98.5, true], ["Canada", 56.1, -106.3, true], ["Mexico", 23.6, -102.5, true],
+      ["Brazil", -14.2, -51.9, true], ["Argentina", -38.4, -63.6, true], ["Chile", -35.7, -71.5, true],
+      ["Peru", -9.2, -75.0, true], ["Colombia", 4.6, -74.1, true],
+      ["United Kingdom", 55.4, -3.4, true], ["France", 46.2, 2.2, true], ["Germany", 51.2, 10.5, true],
+      ["Spain", 40.5, -3.7, true], ["Italy", 41.9, 12.6, true], ["Ukraine", 48.4, 31.2, true],
+      ["Poland", 51.9, 19.1, true], ["Sweden", 60.1, 18.6, true], ["Norway", 60.5, 8.5, true],
+      ["Iceland", 65.0, -18.5, true], ["Greece", 39.1, 21.8, true], ["Turkey", 39.0, 35.2, true],
+      ["Egypt", 26.8, 30.8, true], ["Saudi Arabia", 23.9, 45.1, true], ["United Arab Emirates", 23.4, 53.8, true],
+      ["Dubai", 25.2, 55.3, false], ["Qatar", 25.3, 51.2, true], ["Kuwait", 29.3, 47.5, true],
+      ["Oman", 21.5, 55.9, true], ["Jordan", 30.6, 36.2, true], ["Israel", 31.0, 34.8, true],
+      ["Lebanon", 33.9, 35.9, true], ["Syria", 34.8, 39.0, true], ["Iraq", 33.2, 43.7, true],
+      ["Iran", 32.4, 53.7, true], ["Yemen", 15.6, 48.5, true],
+      ["Nigeria", 9.1, 8.7, true], ["Kenya", -0.02, 37.9, true], ["South Africa", -30.6, 22.9, true],
+      ["Algeria", 28.0, 1.7, true], ["Morocco", 31.8, -7.1, true], ["Ethiopia", 9.1, 40.5, true],
+      ["Russia", 61.5, 105.3, true], ["China", 35.9, 104.2, true], ["India", 20.6, 78.9, true],
+      ["Japan", 36.2, 138.3, true], ["South Korea", 35.9, 127.8, true], ["Vietnam", 14.1, 108.3, true],
+      ["Thailand", 15.9, 100.9, true], ["Indonesia", -0.8, 113.9, true], ["Philippines", 12.9, 121.8, true],
+      ["Australia", -25.3, 133.8, true], ["New Zealand", -40.9, 174.9, true],
+      ["Alaska", 64.2, -152.5, false], ["Texas", 31.5, -99.3, false], ["California", 36.8, -119.4, false],
+      ["Florida", 27.8, -81.6, false], ["New York", 42.9, -75.5, false]
+    ];
+
+    function addCountryNameEntity(name, lat, lng, isCountry) {
+      countryNamesDS.entities.add({
+        name,
+        position: Cesium.Cartesian3.fromDegrees(Number(lng), Number(lat)),
+        label: {
+          text: name.toUpperCase(),
+          font: isCountry ? '700 22px system-ui, -apple-system, sans-serif' : '600 18px system-ui, -apple-system, sans-serif',
+          scale: isCountry ? 0.62 : 0.5,
+          fillColor: Cesium.Color.fromCssColorString(isCountry ? '#f8fafc' : '#bae6fd'),
+          outlineColor: Cesium.Color.BLACK,
+          outlineWidth: 5,
+          style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+          showBackground: true,
+          backgroundColor: Cesium.Color.fromCssColorString('#020617').withAlpha(0.55),
+          backgroundPadding: new Cesium.Cartesian2(6, 3),
+          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, isCountry ? 26000000 : 12000000),
+          heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+        },
+        properties: { desc: `${isCountry ? 'Country' : 'Region / State'}: ${name}` }
+      });
+    }
+
+    async function ensureCountryNamesLoaded() {
+      if (countryNamesLoaded) {
+        countryNamesDS.show = showCountryNames;
+        return;
+      }
+      const seen = new Set();
+      KEY_COUNTRY_AND_REGION_LABELS.forEach(([nm, la, ln, isC]) => {
+        addCountryNameEntity(nm, la, ln, isC);
+        seen.add(nm.toLowerCase());
+      });
+      try {
+        const res = await fetch('https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson');
+        if (res.ok) {
+          const geo = await res.json();
+          for (const f of (geo.features || [])) {
+            const p = f.properties || {};
+            const name = p.NAME || p.ADMIN || p.name;
+            if (!name || seen.has(name.toLowerCase())) continue;
+            const lat = Number(p.LABEL_Y ?? p.LATITUDE);
+            const lng = Number(p.LABEL_X ?? p.LONGITUDE);
+            if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+              addCountryNameEntity(name, lat, lng, true);
+              seen.add(name.toLowerCase());
+            }
+          }
+        }
+      } catch (_) {}
+      countryNamesDS.show = showCountryNames;
+      countryNamesLoaded = true;
+    }
+
+    function convertLinesToPolylines(geoJson, targetDS, color, width) {
+      const features = geoJson.features || [];
+      let count = 0;
+      const labeledNames = new Set();
+      for (const f of features) {
+        const g = f && f.geometry;
+        if (!g || !g.coordinates) continue;
+        const name = (f.properties && (f.properties.name || f.properties.id)) || 'Submarine Cable';
+        const lines = g.type === 'LineString' ? [g.coordinates] :
+                      g.type === 'MultiLineString' ? g.coordinates : [];
+        for (const line of lines) {
+          if (!line || line.length < 2) continue;
+          const degrees = [];
+          for (const pt of line) {
+            if (pt && pt.length >= 2) degrees.push(pt[0], pt[1]);
+          }
+          if (degrees.length >= 4) {
+            const entityOpts = {
+              name,
+              polyline: {
+                positions: Cesium.Cartesian3.fromDegreesArray(degrees),
+                width,
+                material: color,
+                clampToGround: true
+              },
+              properties: { desc: `Submarine fiber-optic cable: ${name}` }
+            };
+            // Add one clean midpoint label per unique cable name (shows when zoomed in)
+            if (!labeledNames.has(name) && line.length >= 4) {
+              const mid = line[Math.floor(line.length / 2)];
+              if (mid && mid.length >= 2) {
+                entityOpts.position = Cesium.Cartesian3.fromDegrees(mid[0], mid[1]);
+                entityOpts.label = {
+                  text: name,
+                  font: '600 22px system-ui, -apple-system, sans-serif',
+                  scale: 0.55,
+                  fillColor: Cesium.Color.WHITE,
+                  outlineColor: Cesium.Color.BLACK,
+                  outlineWidth: 5,
+                  style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+                  showBackground: true,
+                  backgroundColor: Cesium.Color.fromCssColorString('#0f172a').withAlpha(0.88),
+                  backgroundPadding: new Cesium.Cartesian2(8, 4),
+                  verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+                  pixelOffset: new Cesium.Cartesian2(0, -8),
+                  scaleByDistance: new Cesium.NearFarScalar(200000, 1.05, 6000000, 0.55),
+                  distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 6000000),
+                  heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+                };
+                labeledNames.add(name);
+              }
+            }
+            targetDS.entities.add(entityOpts);
+            count++;
+          }
+        }
+      }
+      return count;
+    }
+
+    async function ensureLandingStationsLoaded() {
+      if (landingStationsLoaded) return;
+      const urls = [
+        'https://raw.githubusercontent.com/JesseCallahanBryant/undersea-cables/main/data/landing-point-geo.json',
+        'https://www.submarinecablemap.com/api/v3/landing-point/landing-point-geo.json'
+      ];
+      for (const url of urls) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const geo = await res.json();
+          const features = geo.features || [];
+          let added = 0;
+          for (const f of features) {
+            const g = f && f.geometry;
+            if (!g || g.type !== 'Point' || !Array.isArray(g.coordinates)) continue;
+            const [lng, lat] = g.coordinates;
+            const name = (f.properties && (f.properties.name || f.properties.id)) || 'Cable Landing Station';
+            landingStationsDS.entities.add({
+              name,
+              position: Cesium.Cartesian3.fromDegrees(Number(lng), Number(lat)),
+              point: {
+                pixelSize: 6,
+                color: Cesium.Color.fromCssColorString('#2dd4bf'),
+                outlineColor: Cesium.Color.BLACK,
+                outlineWidth: 1.5,
+                heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
+                distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 12000000)
+              },
+              label: {
+                text: name,
+                font: '600 20px system-ui, -apple-system, sans-serif',
+                scale: 0.5,
+                fillColor: Cesium.Color.fromCssColorString('#ccfbf1'),
+                outlineColor: Cesium.Color.BLACK,
+                outlineWidth: 4,
+                style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+                showBackground: true,
+                backgroundColor: Cesium.Color.fromCssColorString('#042f2e').withAlpha(0.82),
+                backgroundPadding: new Cesium.Cartesian2(6, 3),
+                verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+                pixelOffset: new Cesium.Cartesian2(0, -9),
+                distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 3500000),
+                heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+              },
+              properties: { desc: `Submarine cable landing / power-feed station: ${name}` }
+            });
+            added++;
+          }
+          if (added > 0) {
+            landingStationsDS.show = showCables && showLandingStations;
+            landingStationsLoaded = true;
+            return;
+          }
+        } catch (_) {}
+      }
+    }
+
+    async function ensureCablesLoaded() {
+      if (cablesLoaded) {
+        if (showLandingStations && !landingStationsLoaded) await ensureLandingStationsLoaded();
+        landingStationsDS.show = showCables && showLandingStations;
+        return;
+      }
+      const urls = [
+        'https://raw.githubusercontent.com/JesseCallahanBryant/undersea-cables/main/data/cable-geo.json',
+        'https://www.submarinecablemap.com/api/v3/cable/cable-geo.json'
+      ];
+      setStatus('Loading underwater cables & stations...', 'bg-cyan-400 animate-pulse');
+      for (const url of urls) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const geo = await res.json();
+          const count = convertLinesToPolylines(geo, cablesDS, Cesium.Color.fromCssColorString('#22d3ee').withAlpha(0.92), 2.0);
+          if (count > 0) {
+            cablesDS.show = showCables;
+            cablesLoaded = true;
+            await ensureLandingStationsLoaded();
+            setStatus(`Cables (${count} seg) & stations loaded`, 'bg-cyan-400');
+            return;
+          }
+        } catch (_) {}
+      }
+      setStatus('Cable data unavailable', 'bg-amber-400');
+    }
+
+    async function fetchLiveEarthquakes() {
+      try {
+        setStatus('Fetching live USGS earthquakes...', 'bg-rose-400 animate-pulse');
+        const res = await fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson');
+        const data = await res.json();
+        quakesDS.entities.removeAll();
+        const list = (data.features || []).map(f => ({
+          lat: f.geometry.coordinates[1],
+          lng: f.geometry.coordinates[0],
+          mag: f.properties.mag || 2.5,
+          place: f.properties.place || 'Unknown region',
+          time: new Date(f.properties.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        }));
+        list.forEach(q => {
+          const color = q.mag >= 5 ? Cesium.Color.fromCssColorString('#f43f5e') :
+                        q.mag >= 3.5 ? Cesium.Color.fromCssColorString('#fb923c') :
+                                       Cesium.Color.fromCssColorString('#fde047');
+          quakesDS.entities.add({
+            name: `M${q.mag.toFixed(1)} Earthquake`,
+            position: Cesium.Cartesian3.fromDegrees(q.lng, q.lat),
+            ellipse: {
+              semiMinorAxis: Math.max(40000, q.mag * 35000),
+              semiMajorAxis: Math.max(40000, q.mag * 35000),
+              material: color.withAlpha(0.35),
+              outline: true,
+              outlineColor: color,
+              heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+            },
+            properties: { desc: `${q.place} at ${q.time}` }
+          });
+        });
+        setStatus(`Live: ${list.length} quakes (24h M2.5+)`, 'bg-emerald-400 animate-pulse');
+        return list;
+      } catch (_) {
+        setStatus('Earthquake feed unavailable', 'bg-amber-400');
+        return [];
+      }
+    }
+
+    // 7. Live Weather & Local Time (Open-Meteo)
+    const WMO_CODES = {
+      0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast",
+      45: "Foggy", 51: "Light drizzle", 61: "Light rain", 63: "Rain", 65: "Heavy rain",
+      71: "Light snow", 73: "Snow", 80: "Showers", 95: "Thunderstorm"
+    };
+    async function fetchLiveWeather(lat, lng) {
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,wind_speed_10m,weather_code&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data.current) return null;
+        const c = data.current;
+        const tz = data.timezone || "UTC";
+        let localTime = "";
+        try {
+          localTime = new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
+        } catch (_) {}
+        return {
+          tempF: Math.round(c.temperature_2m),
+          windMph: Math.round(c.wind_speed_10m),
+          condition: WMO_CODES[c.weather_code] || "Clear",
+          localTime
+        };
+      } catch (_) { return null; }
+    }
+
+    // 8. Layer Controls
+    function renderActiveLayerChips() {
+      const bar = document.getElementById('activeLayersBar');
+      const chips = [];
+      if (show3DTiles) chips.push('<span class="bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-[10px] font-medium px-2 py-0.5 rounded-full backdrop-blur">3D Tiles</span>');
+      if (showPopulation) chips.push('<span class="bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[10px] font-medium px-2 py-0.5 rounded-full backdrop-blur">Pop Bars</span>');
+      if (showUSStates) chips.push('<span class="bg-indigo-500/20 border border-indigo-400/50 text-indigo-200 text-[10px] font-medium px-2 py-0.5 rounded-full backdrop-blur">US States</span>');
+      if (showCanadaProvinces) chips.push('<span class="bg-red-500/20 border border-red-400/50 text-red-200 text-[10px] font-medium px-2 py-0.5 rounded-full backdrop-blur">Canada</span>');
+      if (showWorldStates) chips.push('<span class="bg-fuchsia-500/20 border border-fuchsia-400/50 text-fuchsia-200 text-[10px] font-medium px-2 py-0.5 rounded-full backdrop-blur">World States</span>');
+      if (showQuakes) chips.push('<span class="bg-rose-500/20 border border-rose-400/50 text-rose-200 text-[10px] font-medium px-2 py-0.5 rounded-full backdrop-blur">Quakes</span>');
+      if (showCables) chips.push('<span class="bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-[10px] font-medium px-2 py-0.5 rounded-full backdrop-blur">Cables</span>');
+      if (activeTour) chips.push('<span class="bg-amber-500/25 border border-amber-400/60 text-amber-200 text-[10px] font-medium px-2 py-0.5 rounded-full backdrop-blur">Tour Active</span>');
+      if (showCountryNames) chips.push('<span class="bg-sky-500/20 border border-sky-400/50 text-sky-200 text-[10px] font-medium px-2 py-0.5 rounded-full backdrop-blur">Countries</span>');
+      if (showMajorCities) chips.push('<span class="bg-yellow-500/20 border border-yellow-400/50 text-yellow-200 text-[10px] font-medium px-2 py-0.5 rounded-full backdrop-blur">Cities</span>');
+      bar.innerHTML = chips.join('');
+      const legend = document.getElementById('quakeLegend');
+      if (legend) legend.classList.toggle('hidden', !showQuakes);
+    }
+
+    async function setLayerState(layerName, enabled) {
+      const name = String(layerName || '').toLowerCase();
+      const on = Boolean(enabled);
+      if (name === '3d_tiles' || name === 'buildings' || name === 'google_3d') {
+        await enableGoogle3DTiles(on);
+      } else if (name === 'population' || name === 'population_density') {
+        showPopulation = on;
+        document.getElementById('togglePopulation').checked = on;
+        if (on) await ensurePopulationLoaded();
+        if (popPrimitive) popPrimitive.show = on;
+        popDS.show = on;
+      } else if (name === 'earthquakes' || name === 'quakes') {
+        showQuakes = on;
+        document.getElementById('toggleQuakes').checked = on;
+        if (on) {
+          await fetchLiveEarthquakes();
+          if (!quakeRefreshTimer) quakeRefreshTimer = setInterval(fetchLiveEarthquakes, 300000);
+        } else if (quakeRefreshTimer) {
+          clearInterval(quakeRefreshTimer);
+          quakeRefreshTimer = null;
+        }
+        quakesDS.show = on;
+      } else if (name === 'cables' || name === 'submarine_cables') {
+        showCables = on;
+        document.getElementById('toggleCables').checked = on;
+        if (on) await ensureCablesLoaded();
+        cablesDS.show = on;
+        landingStationsDS.show = on && showLandingStations;
+      } else if (name === 'landing_stations' || name === 'cable_stations') {
+        showLandingStations = on;
+        document.getElementById('toggleLandingStations').checked = on;
+        if (on && showCables) await ensureLandingStationsLoaded();
+        landingStationsDS.show = showCables && on;
+      } else if (name === 'borders') {
+        showBorders = on;
+        document.getElementById('toggleBorders').checked = on;
+        bordersDS.show = on;
+      } else if (name === 'us_states' || name === 'states') {
+        showUSStates = on;
+        document.getElementById('toggleUSStates').checked = on;
+        if (on) await ensureUSStatesLoaded();
+        usStatesDS.show = on;
+      } else if (name === 'canada_provinces' || name === 'canada') {
+        showCanadaProvinces = on;
+        document.getElementById('toggleCanadaProvinces').checked = on;
+        if (on) await ensureCanadaProvincesLoaded();
+        canadaProvincesDS.show = on;
+      } else if (name === 'world_states' || name === 'provinces') {
+        showWorldStates = on;
+        document.getElementById('toggleWorldStates').checked = on;
+        if (on) await ensureWorldStatesLoaded();
+        worldStatesDS.show = on;
+      } else if (name === 'country_names' || name === 'countries' || name === 'regions') {
+        showCountryNames = on;
+        document.getElementById('toggleCountryNames').checked = on;
+        if (on) await ensureCountryNamesLoaded();
+        countryNamesDS.show = on;
+      } else if (name === 'major_cities' || name === 'capitals') {
+        showMajorCities = on;
+        document.getElementById('toggleMajorCities').checked = on;
+        if (on) await ensureMajorCitiesLoaded();
+        majorCitiesDS.show = on;
+      } else if (name === 'pins' || name === 'cities') {
+        showPins = on;
+        document.getElementById('togglePins').checked = on;
+        pinsDS.show = on;
+      } else if (name === 'satellite' || name === 'terrain' || name === 'night' || name === 'dark') {
+        if (name === 'night' || name === 'dark') {
+          mapMode = on ? 'night' : 'satellite';
+        } else {
+          mapMode = name === 'terrain' ? (on ? 'terrain' : 'satellite') : (on ? 'satellite' : 'terrain');
+        }
+        switchBaseImagery();
+      }
+      renderActiveLayerChips();
+    }
+
+    function applyBorderThemeForMode() {
+      const isNight = mapMode === 'night';
+      const countryColor = isNight
+        ? Cesium.Color.fromCssColorString('#7dd3fc').withAlpha(0.24)
+        : Cesium.Color.BLACK.withAlpha(0.85);
+      const usStateColor = isNight
+        ? Cesium.Color.fromCssColorString('#94a3b8').withAlpha(0.20)
+        : Cesium.Color.BLACK.withAlpha(0.8);
+      const worldStateColor = isNight
+        ? Cesium.Color.fromCssColorString('#818cf8').withAlpha(0.18)
+        : Cesium.Color.BLACK.withAlpha(0.75);
+
+      const countryWidth = isNight ? 0.8 : 1.0;
+      const usStateWidth = isNight ? 0.65 : 1.0;
+      const worldStateWidth = isNight ? 0.55 : 0.75;
+
+      bordersDS.entities.values.forEach(e => {
+        if (e.polyline) {
+          e.polyline.material = countryColor;
+          e.polyline.width = countryWidth;
+        }
+      });
+      usStatesDS.entities.values.forEach(e => {
+        if (e.polyline) {
+          e.polyline.material = usStateColor;
+          e.polyline.width = usStateWidth;
+        }
+      });
+      canadaProvincesDS.entities.values.forEach(e => {
+        if (e.polyline) {
+          e.polyline.material = usStateColor;
+          e.polyline.width = usStateWidth;
+        }
+      });
+      worldStatesDS.entities.values.forEach(e => {
+        if (e.polyline) {
+          e.polyline.material = worldStateColor;
+          e.polyline.width = worldStateWidth;
+        }
+      });
+    }
+
+    function switchBaseImagery() {
+      const layers = viewer.imageryLayers;
+      layers.removeAll();
+      if (mapMode === 'night') {
+        layers.addImageryProvider(nasaNightLights);
+      } else if (mapMode === 'terrain') {
+        layers.addImageryProvider(esriTopo);
+      } else {
+        layers.addImageryProvider(esriImagery);
+      }
+      applyBorderThemeForMode();
+      const viewBtn = document.getElementById('viewBtn');
+      const label = mapMode === 'night' ? 'Night' : (mapMode === 'terrain' ? 'Terrain' : 'Satellite');
+      viewBtn.textContent = label;
+      viewBtn.classList.toggle('border-emerald-500/50', mapMode === 'satellite');
+      viewBtn.classList.toggle('text-emerald-300', mapMode === 'satellite');
+      viewBtn.classList.toggle('border-amber-500/50', mapMode === 'terrain');
+      viewBtn.classList.toggle('text-amber-300', mapMode === 'terrain');
+      viewBtn.classList.toggle('border-indigo-400/60', mapMode === 'night');
+      viewBtn.classList.toggle('text-indigo-200', mapMode === 'night');
+    }
+
+    // 8b. Guided Interactive Tour Engine
+    let activeTour = null; // { title, stops: [{name, lat, lng, altitudeMeters, narration}], index }
+    const tourRouteDS = new Cesium.CustomDataSource('tour_route');
+    viewer.dataSources.add(tourRouteDS);
+
+    function clearTour() {
+      activeTour = null;
+      tourRouteDS.entities.removeAll();
+      document.getElementById('tourHud').classList.add('hidden');
+      renderActiveLayerChips();
+    }
+
+    async function goToTourStop(index, announceToAI = false) {
+      if (!activeTour || !activeTour.stops || !activeTour.stops.length) return;
+      const clamped = Math.max(0, Math.min(activeTour.stops.length - 1, index));
+      activeTour.index = clamped;
+      const stop = activeTour.stops[clamped];
+
+      document.getElementById('tourHud').classList.remove('hidden');
+      document.getElementById('tourTitle').textContent = activeTour.title || 'Guided Tour';
+      document.getElementById('tourProgress').textContent = `Stop ${clamped + 1} of ${activeTour.stops.length}`;
+      document.getElementById('tourStopName').textContent = stop.name || `Stop ${clamped + 1}`;
+      document.getElementById('tourNarration').textContent = stop.narration || '';
+
+      document.getElementById('tourPrevBtn').disabled = clamped === 0;
+      document.getElementById('tourPrevBtn').classList.toggle('opacity-40', clamped === 0);
+      const nextBtn = document.getElementById('tourNextBtn');
+      nextBtn.textContent = clamped === activeTour.stops.length - 1 ? 'Finish' : 'Next';
+
+      await showPlaceOnGlobe(
+        stop.name,
+        stop.lat,
+        stop.lng,
+        stop.narration || `Tour stop ${clamped + 1}`,
+        stop.altitudeMeters || 1200000
+      );
+
+      // Optional: ask Gemini Live to narrate the stop when user taps Next/Prev
+      if (announceToAI && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          clientContent: {
+            turns: [{
+              role: "user",
+              parts: [{
+                text: `We just arrived at stop ${clamped + 1} of ${activeTour.stops.length} on our "${activeTour.title}" tour: ${stop.name}. Please act as my enthusiastic tour guide and tell me vividly what happened here.`
+              }]
+            }],
+            turnComplete: true
+          }
+        }));
+      }
+    }
+
+    async function startGuidedTour(title, stops) {
+      if (!Array.isArray(stops) || stops.length === 0) return null;
+      tourRouteDS.entities.removeAll();
+      const normalized = stops.map(s => ({
+        name: s.name || 'Tour Stop',
+        lat: Number(s.lat),
+        lng: Number(s.lng),
+        altitudeMeters: Number(s.altitudeMeters) || 1200000,
+        narration: s.narration || ''
+      })).filter(s => !Number.isNaN(s.lat) && !Number.isNaN(s.lng));
+
+      if (!normalized.length) return null;
+
+      // Draw connecting route line across all tour stops
+      if (normalized.length >= 2) {
+        const degrees = [];
+        normalized.forEach(s => degrees.push(s.lng, s.lat));
+        tourRouteDS.entities.add({
+          name: `${title} Route`,
+          polyline: {
+            positions: Cesium.Cartesian3.fromDegreesArray(degrees),
+            width: 3,
+            material: new Cesium.PolylineDashMaterialProperty({
+              color: Cesium.Color.fromCssColorString('#fbbf24'),
+              dashLength: 16
+            }),
+            clampToGround: true
+          }
+        });
+      }
+
+      // Add numbered tour stop pins
+      normalized.forEach((s, idx) => {
+        tourRouteDS.entities.add({
+          name: `${idx + 1}. ${s.name}`,
+          position: Cesium.Cartesian3.fromDegrees(s.lng, s.lat),
+          point: {
+            pixelSize: 10,
+            color: Cesium.Color.fromCssColorString('#fbbf24'),
+            outlineColor: Cesium.Color.BLACK,
+            outlineWidth: 2,
+            heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+          },
+          label: {
+            text: `${idx + 1}. ${s.name}`,
+            font: '600 18px system-ui, sans-serif',
+            scale: 0.52,
+            fillColor: Cesium.Color.fromCssColorString('#fef08a'),
+            outlineColor: Cesium.Color.BLACK,
+            outlineWidth: 4,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+            verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+            pixelOffset: new Cesium.Cartesian2(0, -12),
+            heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+          },
+          properties: { desc: s.narration }
+        });
+      });
+
+      activeTour = { title: title || 'Guided Tour', stops: normalized, index: 0 };
+      saveMemory(`Started tour: ${activeTour.title} (${normalized.length} stops)`);
+      await goToTourStop(0, false);
+      renderActiveLayerChips();
+      return normalized;
+    }
+
+    // 8c. Orbital Astrolabe Avatar Controller (Concept 1)
+    const avatarEl = document.getElementById('atlasAvatar');
+    const homeDockEl = document.getElementById('atlasHomeDock');
+    let avatarPos = 'right';
+    let avatarScale = 1.0; // Range: 0.4 to 2.2
+    let avatarState = 'idle';
+    let speakingTimer = null;
+    let workingCount = 0;
+
+    let voiceVolume = 1.0; // Range: 0.0 to 2.0 (1.0 = 100%)
+    let outputGainNode = null;
+
+    function setAvatarScale(scaleValue) {
+      let s = Number(scaleValue);
+      if (Number.isNaN(s)) s = 1.0;
+      s = Math.max(0.4, Math.min(2.2, s));
+      avatarScale = s;
+      avatarEl.style.setProperty('--atlas-scale', String(s));
+      return s;
+    }
+
+    function setVoiceVolume(volValue) {
+      let v = Number(volValue);
+      if (Number.isNaN(v)) v = 1.0;
+      v = Math.max(0.0, Math.min(2.0, v));
+      voiceVolume = v;
+      if (outputGainNode && outputCtx) {
+        outputGainNode.gain.setValueAtTime(voiceVolume, outputCtx.currentTime);
+      }
+      return v;
+    }
+
+    function setAvatarPosition(pos) {
+      const p = String(pos || 'right').toLowerCase().trim().replace(/\s+/g, '-');
+      const map = {
+        'home': 'home',
+        'hide': 'home',
+        'hidden': 'home',
+        'off': 'home',
+        'away': 'home',
+        'left': 'left',
+        'left-side': 'left',
+        'right': 'right',
+        'right-side': 'right',
+        'top-left': 'top-left',
+        'top-right': 'top-right',
+        'bottom-left': 'bottom-left',
+        'bottom-right': 'bottom-right',
+        'center': 'center',
+        'middle': 'center'
+      };
+      const resolved = map[p] || 'right';
+      avatarPos = resolved;
+      avatarEl.classList.remove(
+        'pos-home', 'pos-left', 'pos-right',
+        'pos-top-left', 'pos-top-right', 'pos-bottom-left', 'pos-bottom-right', 'pos-center'
+      );
+      avatarEl.classList.add(`pos-${resolved}`);
+      if (homeDockEl) homeDockEl.classList.toggle('visible', resolved === 'home');
+      return resolved;
+    }
+
+    function applyAvatarStateVisual() {
+      avatarEl.classList.remove('state-idle', 'state-speaking', 'state-working');
+      if (workingCount > 0) {
+        avatarState = 'working';
+        avatarEl.classList.add('state-working');
+      } else {
+        avatarEl.classList.add(`state-${avatarState}`);
+      }
+    }
+
+    function setAvatarWorking(isWorking) {
+      workingCount = Math.max(0, workingCount + (isWorking ? 1 : -1));
+      applyAvatarStateVisual();
+    }
+
+    function pulseAvatarSpeaking(durationMs = 900) {
+      if (workingCount > 0) return;
+      avatarState = 'speaking';
+      applyAvatarStateVisual();
+      if (speakingTimer) clearTimeout(speakingTimer);
+      speakingTimer = setTimeout(() => {
+        avatarState = 'idle';
+        applyAvatarStateVisual();
+      }, durationMs);
+    }
+
+    if (homeDockEl) {
+      homeDockEl.addEventListener('click', () => setAvatarPosition('right'));
+    }
+
+
+    // 8d. Dark Textured Ember Source Dashboard Engine (v29)
+    const DASH_KEY = 'atlas_dashboard_cards_v1';
+    const dashEl = document.getElementById('atlasDashboard');
+    const dashListEl = document.getElementById('dashCardList');
+    const dashBadgeEl = document.getElementById('dashCountBadge');
+    let dashDragIdx = null;
+
+    function getDashCards() {
+      try { return JSON.parse(localStorage.getItem(DASH_KEY) || '[]'); }
+      catch (_) { return []; }
+    }
+    function saveDashCards(cards) {
+      localStorage.setItem(DASH_KEY, JSON.stringify(cards.slice(0, 40)));
+      renderDashCards();
+    }
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+    function setDashboardOpen(open) {
+      dashEl.classList.toggle('hidden-dash', !open);
+    }
+    function addDashboardCard({ title, summary, sourceName, url, category }) {
+      const cards = getDashCards();
+      cards.unshift({
+        id: 'card_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        title: String(title || 'Source').trim(),
+        summary: String(summary || '').trim(),
+        sourceName: String(sourceName || '').trim(),
+        url: String(url || '').trim(),
+        category: String(category || 'Source').trim(),
+        collapsed: false,
+        addedAt: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+      });
+      saveDashCards(cards);
+      setDashboardOpen(true);
+      return cards[0];
+    }
+    function removeDashboardCardByTitle(query) {
+      const q = String(query || '').trim().toLowerCase();
+      if (!q) return false;
+      const cards = getDashCards();
+      const next = cards.filter(c => !c.title.toLowerCase().includes(q));
+      if (next.length === cards.length) return false;
+      saveDashCards(next);
+      return true;
+    }
+    function moveDashCard(fromIdx, toIdx) {
+      const cards = getDashCards();
+      if (fromIdx < 0 || toIdx < 0 || fromIdx >= cards.length || toIdx >= cards.length || fromIdx === toIdx) return;
+      const [item] = cards.splice(fromIdx, 1);
+      cards.splice(toIdx, 0, item);
+      saveDashCards(cards);
+    }
+    function moveDashboardCardByVoice({ title, action, targetPosition, beforeTitle, afterTitle }) {
+      const cards = getDashCards();
+      const q = String(title || '').trim().toLowerCase();
+      if (!q || cards.length === 0) return { ok: false, msg: 'No matching source card found.' };
+      const fromIdx = cards.findIndex(c => c.title.toLowerCase().includes(q));
+      if (fromIdx === -1) return { ok: false, msg: `Could not find a card matching "${title}".` };
+      const cardTitle = cards[fromIdx].title;
+      let toIdx = fromIdx;
+      const act = String(action || '').toLowerCase();
+      if (act === 'top' || act === 'first') toIdx = 0;
+      else if (act === 'bottom' || act === 'last') toIdx = cards.length - 1;
+      else if (act === 'up') toIdx = Math.max(0, fromIdx - 1);
+      else if (act === 'down') toIdx = Math.min(cards.length - 1, fromIdx + 1);
+      else if (act === 'position' && targetPosition != null) {
+        toIdx = Math.max(0, Math.min(cards.length - 1, Number(targetPosition) - 1));
+      } else if (beforeTitle) {
+        const bq = String(beforeTitle).trim().toLowerCase();
+        const bIdx = cards.findIndex(c => c.title.toLowerCase().includes(bq));
+        if (bIdx !== -1) toIdx = bIdx > fromIdx ? bIdx - 1 : bIdx;
+      } else if (afterTitle) {
+        const aq = String(afterTitle).trim().toLowerCase();
+        const aIdx = cards.findIndex(c => c.title.toLowerCase().includes(aq));
+        if (aIdx !== -1) toIdx = aIdx < fromIdx ? aIdx + 1 : aIdx;
+      }
+      if (toIdx !== fromIdx) {
+        const [item] = cards.splice(fromIdx, 1);
+        cards.splice(toIdx, 0, item);
+        saveDashCards(cards);
+      }
+      return { ok: true, msg: `Moved "${cardTitle}" to position ${toIdx + 1} of ${cards.length}.` };
+    }
+    function renderDashCards() {
+      const cards = getDashCards();
+      if (cards.length > 0) {
+        dashBadgeEl.textContent = String(cards.length);
+        dashBadgeEl.classList.remove('hidden');
+      } else {
+        dashBadgeEl.classList.add('hidden');
+      }
+      if (cards.length === 0) {
+        dashListEl.innerHTML = `<div class="text-center py-10 px-4 text-xs text-stone-400/90 leading-relaxed">
+          <div class="text-orange-400/80 font-medium mb-1">No sources pinned yet</div>
+          Ask Atlas to pull something up and put it on your dashboard (e.g. <em>&ldquo;Put a summary of that on my dashboard&rdquo;</em>).
+        </div>`;
+        return;
+      }
+      dashListEl.innerHTML = cards.map((c, idx) => `
+        <div class="dash-card ${c.collapsed ? 'collapsed' : ''}" draggable="true" data-idx="${idx}" data-id="${escapeHtml(c.id)}">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 mb-1">
+                <span class="dash-card-tag">${escapeHtml(c.category || 'Source')}</span>
+                <span class="text-[10px] text-stone-500">${escapeHtml(c.addedAt || '')}</span>
+              </div>
+              <div class="text-sm font-semibold text-orange-50 leading-snug break-words">${escapeHtml(c.title)}</div>
+            </div>
+            <div class="flex items-center gap-0.5 shrink-0">
+              <button class="dash-up text-[11px] text-stone-400 hover:text-orange-300 px-1" data-idx="${idx}" title="Move up">&uarr;</button>
+              <button class="dash-down text-[11px] text-stone-400 hover:text-orange-300 px-1" data-idx="${idx}" title="Move down">&darr;</button>
+              <button class="dash-fold text-[11px] text-stone-400 hover:text-orange-300 px-1" data-idx="${idx}" title="${c.collapsed ? 'Expand' : 'Collapse'}">${c.collapsed ? '+' : '&minus;'}</button>
+              <button class="dash-del text-sm text-stone-400 hover:text-orange-400 px-1 leading-none" data-idx="${idx}" title="Remove">&times;</button>
+            </div>
+          </div>
+          <div class="dash-card-body">${escapeHtml(c.summary)}</div>
+          <div class="dash-card-footer flex items-center justify-between gap-2 mt-2 pt-2 border-t border-orange-950/70">
+            <span class="text-[10px] text-stone-400 truncate">${escapeHtml(c.sourceName || '')}</span>
+            ${c.url ? `<a class="dash-card-link shrink-0" href="${escapeHtml(c.url)}" target="_blank" rel="noopener noreferrer">Open Source &nearr;</a>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      dashListEl.querySelectorAll('.dash-up').forEach(b => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const i = Number(b.dataset.idx);
+        moveDashCard(i, i - 1);
+      }));
+      dashListEl.querySelectorAll('.dash-down').forEach(b => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const i = Number(b.dataset.idx);
+        moveDashCard(i, i + 1);
+      }));
+      dashListEl.querySelectorAll('.dash-fold').forEach(b => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const i = Number(b.dataset.idx);
+        const list = getDashCards();
+        if (list[i]) { list[i].collapsed = !list[i].collapsed; saveDashCards(list); }
+      }));
+      dashListEl.querySelectorAll('.dash-del').forEach(b => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const i = Number(b.dataset.idx);
+        const list = getDashCards();
+        list.splice(i, 1);
+        saveDashCards(list);
+      }));
+      dashListEl.querySelectorAll('.dash-card').forEach(cardEl => {
+        cardEl.addEventListener('dragstart', () => {
+          dashDragIdx = Number(cardEl.dataset.idx);
+          cardEl.classList.add('dragging');
+        });
+        cardEl.addEventListener('dragend', () => {
+          cardEl.classList.remove('dragging');
+          dashDragIdx = null;
+        });
+        cardEl.addEventListener('dragover', (e) => e.preventDefault());
+        cardEl.addEventListener('drop', (e) => {
+          e.preventDefault();
+          const targetIdx = Number(cardEl.dataset.idx);
+          if (dashDragIdx !== null && dashDragIdx !== targetIdx) {
+            moveDashCard(dashDragIdx, targetIdx);
+          }
+        });
+      });
+    }
+
+    document.getElementById('dashBtn').addEventListener('click', () => {
+      dashEl.classList.toggle('hidden-dash');
+    });
+    document.getElementById('dashCloseBtn').addEventListener('click', () => setDashboardOpen(false));
+    document.getElementById('dashClearBtn').addEventListener('click', () => {
+      localStorage.removeItem(DASH_KEY);
+      renderDashCards();
+    });
+    renderDashCards();
+
+    // 9. UI Controls
+    const statusEl = document.getElementById('status');
+    const statusDot = document.getElementById('statusDot');
+    const transcriptEl = document.getElementById('transcript');
+    const infoCard = document.getElementById('infoCard');
+    const placeTitle = document.getElementById('placeTitle');
+    const placeCoords = document.getElementById('placeCoords');
+    const liveBadge = document.getElementById('liveBadge');
+    const placeDesc = document.getElementById('placeDesc');
+    const keyModal = document.getElementById('keyModal');
+
+    function setStatus(text, color = 'bg-slate-400') {
+      statusEl.textContent = text;
+      statusDot.className = `w-2 h-2 rounded-full ${color}`;
+    }
+
+    document.getElementById('layersBtn').addEventListener('click', () => {
+      document.getElementById('layersPanel').classList.toggle('hidden');
+    });
+    document.getElementById('viewBtn').addEventListener('click', () => {
+      mapMode = mapMode === 'satellite' ? 'terrain' : (mapMode === 'terrain' ? 'night' : 'satellite');
+      switchBaseImagery();
+    });
+    document.getElementById('toggle3DTiles').addEventListener('change', (e) => setLayerState('3d_tiles', e.target.checked));
+    document.getElementById('togglePopulation').addEventListener('change', (e) => setLayerState('population', e.target.checked));
+    document.getElementById('toggleQuakes').addEventListener('change', (e) => setLayerState('earthquakes', e.target.checked));
+    document.getElementById('toggleCables').addEventListener('change', (e) => setLayerState('cables', e.target.checked));
+    document.getElementById('toggleLandingStations').addEventListener('change', (e) => setLayerState('landing_stations', e.target.checked));
+    document.getElementById('toggleBorders').addEventListener('change', (e) => setLayerState('borders', e.target.checked));
+    document.getElementById('toggleUSStates').addEventListener('change', (e) => setLayerState('us_states', e.target.checked));
+    document.getElementById('toggleCanadaProvinces').addEventListener('change', (e) => setLayerState('canada_provinces', e.target.checked));
+    document.getElementById('toggleWorldStates').addEventListener('change', (e) => setLayerState('world_states', e.target.checked));
+    document.getElementById('toggleCountryNames').addEventListener('change', (e) => setLayerState('country_names', e.target.checked));
+    document.getElementById('toggleMajorCities').addEventListener('change', (e) => setLayerState('major_cities', e.target.checked));
+    document.getElementById('togglePins').addEventListener('change', (e) => setLayerState('pins', e.target.checked));
+
+    async function showPlaceOnGlobe(name, lat, lng, summary, altitudeMeters = 250000) {
+      const alt = Math.max(800, Math.min(18000000, Number(altitudeMeters) || 250000));
+      viewer.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(Number(lng), Number(lat), alt),
+        orientation: {
+          heading: Cesium.Math.toRadians(0),
+          pitch: Cesium.Math.toRadians(alt < 50000 ? -38 : -85),
+          roll: 0
+        },
+        duration: 2.0
+      });
+      addPinEntity(name, lat, lng, summary);
+      placeTitle.textContent = name;
+      placeCoords.textContent = `${Number(lat).toFixed(2)}°, ${Number(lng).toFixed(2)}°`;
+      placeDesc.textContent = summary || 'Flying camera to location...';
+      liveBadge.classList.add('hidden');
+      infoCard.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+
+      const w = await fetchLiveWeather(lat, lng);
+      if (w) {
+        liveBadge.innerHTML = `<span>LIVE: ${w.tempF}°F · ${w.condition}</span><span>· Wind ${w.windMph} mph</span>${w.localTime ? `<span>· Local ${w.localTime}</span>` : ''}`;
+        liveBadge.classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('tourPrevBtn').addEventListener('click', () => {
+      if (activeTour && activeTour.index > 0) goToTourStop(activeTour.index - 1, true);
+    });
+    document.getElementById('tourNextBtn').addEventListener('click', () => {
+      if (!activeTour) return;
+      if (activeTour.index < activeTour.stops.length - 1) {
+        goToTourStop(activeTour.index + 1, true);
+      } else {
+        clearTour();
+        setStatus('Tour completed!', 'bg-emerald-400');
+      }
+    });
+    document.getElementById('tourExitBtn').addEventListener('click', () => {
+      clearTour();
+      setStatus('Exited tour', 'bg-slate-400');
+    });
+
+    document.getElementById('closeCard').addEventListener('click', () => {
+      infoCard.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none');
+    });
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      infoCard.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none');
+      viewer.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(-40, 28, 18000000),
+        duration: 1.4
+      });
+    });
+
+    // API Keys
+    function getApiKey() { return localStorage.getItem('gemini_api_key') || ''; }
+    document.getElementById('keyBtn').addEventListener('click', () => {
+      document.getElementById('apiKeyInput').value = getApiKey();
+      document.getElementById('mapsKeyInput').value = localStorage.getItem('google_maps_key') || '';
+      document.getElementById('cesiumTokenInput').value = localStorage.getItem('cesium_ion_token') || '';
+      keyModal.classList.remove('hidden');
+    });
+    document.getElementById('cancelKeyBtn').addEventListener('click', () => keyModal.classList.add('hidden'));
+    document.getElementById('saveKeyBtn').addEventListener('click', () => {
+      const k = document.getElementById('apiKeyInput').value.trim();
+      const mk = document.getElementById('mapsKeyInput').value.trim();
+      const ct = document.getElementById('cesiumTokenInput').value.trim();
+      if (k) localStorage.setItem('gemini_api_key', k);
+      localStorage.setItem('google_maps_key', mk);
+      localStorage.setItem('cesium_ion_token', ct);
+      keyModal.classList.add('hidden');
+      setStatus(k ? 'Keys saved — Ready for Live!' : 'Enter Gemini API key', k ? 'bg-emerald-400' : 'bg-slate-400');
+    });
+    if (getApiKey()) setStatus('Ready — Tap Atlas to talk', 'bg-emerald-400');
+
+    // 10. Gemini Live API WebSocket + PCM Audio Engine
+    let ws = null, micStream = null, inputCtx = null, processor = null, outputCtx = null;
+    let nextPlayTime = 0, activeSources = [], isSessionActive = false;
+
+    function clearOutputAudio() {
+      activeSources.forEach(src => { try { src.stop(); } catch (_) {} });
+      activeSources = [];
+      if (outputCtx) nextPlayTime = outputCtx.currentTime;
+      if (speakingTimer) clearTimeout(speakingTimer);
+      avatarState = 'idle';
+      applyAvatarStateVisual();
+    }
+    document.getElementById('stopAudioBtn').addEventListener('click', () => {
+      clearOutputAudio();
+      setStatus('Audio muted / cleared', 'bg-amber-400');
+    });
+
+    function arrayBufferToBase64(buffer) {
+      let binary = '';
+      const bytes = new Uint8Array(buffer);
+      for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+      return btoa(binary);
+    }
+    function base64ToInt16Array(base64) {
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return new Int16Array(bytes.buffer);
+    }
+    function float32To16kPCM(float32Data, inputSampleRate) {
+      const ratio = inputSampleRate / 16000;
+      const newLength = Math.round(float32Data.length / ratio);
+      const result = new Int16Array(newLength);
+      for (let i = 0; i < newLength; i++) {
+        const s = Math.max(-1, Math.min(1, float32Data[Math.floor(i * ratio)] || 0));
+        result[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+      }
+      return result.buffer;
+    }
+    function playPCM24k(base64) {
+      if (!outputCtx) outputCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+      if (!outputGainNode) {
+        outputGainNode = outputCtx.createGain();
+        outputGainNode.gain.value = voiceVolume;
+        outputGainNode.connect(outputCtx.destination);
+      }
+      if (outputCtx.state === 'suspended') outputCtx.resume();
+      const int16 = base64ToInt16Array(base64);
+      const float32 = new Float32Array(int16.length);
+      for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768;
+      const audioBuffer = outputCtx.createBuffer(1, float32.length, 24000);
+      audioBuffer.getChannelData(0).set(float32);
+      const src = outputCtx.createBufferSource();
+      src.buffer = audioBuffer;
+      src.connect(outputGainNode);
+      const startAt = Math.max(outputCtx.currentTime, nextPlayTime);
+      src.start(startAt);
+      nextPlayTime = startAt + audioBuffer.duration;
+      pulseAvatarSpeaking(Math.max(450, Math.round(audioBuffer.duration * 1000) + 180));
+      activeSources.push(src);
+      src.onended = () => { activeSources = activeSources.filter(s => s !== src); };
+    }
+
+    async function startLiveSession() {
+      const apiKey = getApiKey();
+      if (!apiKey) { keyModal.classList.remove('hidden'); return; }
+
+      setStatus('Connecting to Gemini Live...', 'bg-amber-400 animate-pulse');
+      outputCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+      outputGainNode = outputCtx.createGain();
+      outputGainNode.gain.value = voiceVolume;
+      outputGainNode.connect(outputCtx.destination);
+      await outputCtx.resume();
+      nextPlayTime = outputCtx.currentTime;
+
+      const memories = getMemories().slice(0, 15).map(m => `- ${m.text} (${m.date})`).join('\n');
+      const memBlock = memories ? `\n\nRemembered context from past conversations:\n${memories}` : '';
+
+      const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = async () => {
+        isSessionActive = true;
+        avatarEl.classList.add('live-active');
+
+        const setupMsg = {
+          setup: {
+            model: "models/gemini-live-1",
+            generationConfig: { responseModalities: ["AUDIO"] },
+            systemInstruction: {
+              parts: [{
+                text: `You are Atlas, a friendly, knowledgeable, general-purpose conversational AI assistant. Answer ANY topic the user asks—science, history, coding, politics, current events, news, advice, math, pop culture, or everyday questions. NEVER say 'I cannot do that' or refuse harmless questions about the globe, geography, history, or current events. ALWAYS use Google Search when you need live, recent, or uncertain facts. You can zoom/tilt/reset the globe with camera_control and clear drawn lines with clear_overlays. You also have a dark ember-themed Source Dashboard on screen: ONLY when the user explicitly asks you to put, pin, save, or pull up a source on the dashboard, call add_dashboard_card with a clear title, concise summary, category, sourceName, and url if known. Do NOT add cards automatically on normal searches. The Source Dashboard is a separate full-screen page that swipes over the globe with a 'Globe' button to return. Use toggle_dashboard to take the user to the dashboard page ('open'), back to the globe ('close'), or clear it ('clear'). Use move_dashboard_card whenever the user asks you to move, reorder, or rearrange a source card (to the top, bottom, up, down, a numbered position, or before/after another card), and remove_dashboard_card to remove a specific card when asked. You also control a CesiumJS 3D globe on screen: use fly_to_place (altitudeMeters: 3000-15000 for street/landmark close-up, 80000-400000 for cities, 1500000-4000000 for countries), toggle_layer ('3d_tiles', 'population', 'earthquakes', 'cables', 'borders', 'us_states', 'world_states', 'country_names', 'major_cities', 'pins', 'satellite', 'terrain', 'night'), start_tour (when the user asks for a guided tour on any topic like WWII, ancient wonders, space race, etc., create a 4-8 stop itinerary with accurate coordinates and rich historical/cultural narration, call start_tour, and narrate Stop 1 immediately as an engaging tour guide), tour_step (advance/go back when the user says 'next stop', 'previous stop', or 'go to stop N'), end_tour (when the user wants to finish or exit the tour), control_avatar (you have a visible Orbital Astrolabe avatar on screen; when the user says 'go to your home', 'hide yourself', 'go away', or 'come out of your home and put yourself on the left/right/top-left/top-right/bottom-left/bottom-right/center', call control_avatar immediately; you can also resize yourself via scale 0.4 to 2.2 when asked to be smaller/bigger/tiny/normal/huge), set_voice_volume (when the user asks you to speak louder, quieter, softer, turn up/down your voice, or sets a volume percentage like 50% or 150%, call set_voice_volume), get_live_data, and remember_fact to save important things the user wants you to recall in future chats, and draw_custom_overlay to plot any routes, cables, paths, or points you find via Google Search directly onto the 3D globe. Whenever the user asks about what they are looking at, call get_visible_layers_summary to check the camera location and active layers, then explain it clearly.${memBlock}`
+              }]
+            },
+            tools: [
+              { googleSearch: {} },
+              {
+                functionDeclarations: [
+                  {
+                    name: "fly_to_place",
+                    description: "Fly the CesiumJS 3D globe camera to a place and show live weather/local time.",
+                    parameters: {
+                      type: "OBJECT",
+                      properties: {
+                        name: { type: "STRING" },
+                        lat: { type: "NUMBER" },
+                        lng: { type: "NUMBER" },
+                        altitudeMeters: { type: "NUMBER", description: "Camera height in meters (e.g. 5000 for buildings, 200000 for city, 2500000 for country)" },
+                        summary: { type: "STRING" }
+                      },
+                      required: ["name", "lat", "lng", "altitudeMeters", "summary"]
+                    }
+                  },
+                  {
+                    name: "toggle_layer",
+                    description: "Show or hide a data overlay layer on the 3D globe.",
+                    parameters: {
+                      type: "OBJECT",
+                      properties: {
+                        layer: { type: "STRING", enum: ["3d_tiles", "population", "earthquakes", "cables", "borders", "us_states", "canada_provinces", "world_states", "country_names", "major_cities", "pins", "satellite", "terrain", "night"] },
+                        enabled: { type: "BOOLEAN" }
+                      },
+                      required: ["layer", "enabled"]
+                    }
+                  },
+                  {
+                    name: "get_live_data",
+                    description: "Fetch real-time weather/local time or live USGS earthquakes.",
+                    parameters: {
+                      type: "OBJECT",
+                      properties: {
+                        type: { type: "STRING", enum: ["weather", "earthquakes"] },
+                        lat: { type: "NUMBER" },
+                        lng: { type: "NUMBER" }
+                      },
+                      required: ["type"]
+                    }
+                  },
+                  {
+                    name: "remember_fact",
+                    description: "Save a short note or fact to persistent memory so Atlas remembers it across future sessions.",
+                    parameters: {
+                      type: "OBJECT",
+                      properties: {
+                        note: { type: "STRING", description: "Concise memory to save" }
+                      },
+                      required: ["note"]
+                    }
+                  },
+                  {
+                    name: "draw_custom_overlay",
+                    description: "Overlay custom lines/routes (e.g. cables, shipping lanes, flights) or points found via web search directly onto the 3D globe.",
+                    parameters: {
+                      type: "OBJECT",
+                      properties: {
+                        label: { type: "STRING", description: "Name of the overlay" },
+                        color: { type: "STRING", description: "CSS hex color like #22d3ee or #f43f5e" },
+                        type: { type: "STRING", enum: ["line", "point"] },
+                        points: {
+                          type: "ARRAY",
+                          description: "Array of {lat, lng, name?} coordinates",
+                          items: {
+                            type: "OBJECT",
+                            properties: {
+                              lat: { type: "NUMBER" },
+                              lng: { type: "NUMBER" },
+                              name: { type: "STRING" }
+                            },
+                            required: ["lat", "lng"]
+                          }
+                        },
+                        clearPrevious: { type: "BOOLEAN", description: "Set true to clear earlier custom overlays first" }
+                      },
+                      required: ["label", "type", "points"]
+                    }
+                  },
+                  {
+                    name: "get_visible_layers_summary",
+                    description: "Check which layers are currently turned ON on the user's screen and what region the camera is looking at.",
+                    parameters: { type: "OBJECT", properties: {} }
+                  },
+                  {
+                    name: "start_tour",
+                    description: "Create and launch a guided interactive tour on the 3D globe with a route line, numbered pins, and HUD controls. Flies immediately to Stop 1.",
+                    parameters: {
+                      type: "OBJECT",
+                      properties: {
+                        title: { type: "STRING", description: "Short tour title, e.g. 'World War II Key Countries'" },
+                        stops: {
+                          type: "ARRAY",
+                          description: "Ordered list of 3-10 tour stops with coordinates and narration",
+                          items: {
+                            type: "OBJECT",
+                            properties: {
+                              name: { type: "STRING" },
+                              lat: { type: "NUMBER" },
+                              lng: { type: "NUMBER" },
+                              altitudeMeters: { type: "NUMBER", description: "Camera height in meters (e.g. 1200000 for country, 250000 for city)" },
+                              narration: { type: "STRING", description: "Concise 1-2 sentence summary shown on the tour HUD" }
+                            },
+                            required: ["name", "lat", "lng", "narration"]
+                          }
+                        }
+                      },
+                      required: ["title", "stops"]
+                    }
+                  },
+                  {
+                    name: "tour_step",
+                    description: "Move to the next stop, previous stop, or a specific 1-based stop number on the active tour.",
+                    parameters: {
+                      type: "OBJECT",
+                      properties: {
+                        action: { type: "STRING", enum: ["next", "prev", "goto"] },
+                        stopNumber: { type: "NUMBER", description: "1-based stop index when action is 'goto'" }
+                      },
+                      required: ["action"]
+                    }
+                  },
+                  {
+                    name: "end_tour",
+                    description: "Exit the active guided tour and clear the tour route from the globe.",
+                    parameters: { type: "OBJECT", properties: {} }
+                  },
+                  {
+                    name: "control_avatar",
+                    description: "Move Atlas's on-screen Orbital Astrolabe avatar to a screen position, send it to its home (off-screen dock), and/or resize it.",
+                    parameters: {
+                      type: "OBJECT",
+                      properties: {
+                        position: {
+                          type: "STRING",
+                          enum: ["home", "left", "right", "top-left", "top-right", "bottom-left", "bottom-right", "center"],
+                          description: "Optional new screen position, or 'home' to tuck it off-screen."
+                        },
+                        scale: {
+                          type: "NUMBER",
+                          description: "Optional size multiplier from 0.4 (tiny) to 2.2 (huge). Normal is 1.0."
+                        }
+                      }
+                    }
+                  },
+                  {
+                    name: "set_voice_volume",
+                    description: "Adjust Atlas's speaking voice volume louder or quieter.",
+                    parameters: {
+                      type: "OBJECT",
+                      properties: {
+                        volume: {
+                          type: "NUMBER",
+                          description: "Volume level from 0.0 (mute) to 2.0 (200% boost). 1.0 is normal."
+                        }
+                      },
+                      required: ["volume"]
+                    }
+                  },
+                  {
+                    name: "camera_control",
+                    description: "Zoom the globe camera in or out, tilt, or reset the view.",
+                    parameters: {
+                      type: "OBJECT",
+                      properties: {
+                        action: {
+                          type: "STRING",
+                          enum: ["zoom_in", "zoom_out", "reset"],
+                          description: "Action to perform on the camera."
+                        }
+                      },
+                      required: ["action"]
+                    }
+                  },
+                  {
+                    name: "clear_overlays",
+                    description: "Clear any custom lines, routes, or points Atlas previously drew on the globe.",
+                    parameters: { type: "OBJECT", properties: {} }
+                  },
+                  {
+                    name: "add_dashboard_card",
+                    description: "Add a source card to the user's dark ember Source Dashboard. Call ONLY when the user explicitly asks to put/pin/show a source on the dashboard.",
+                    parameters: {
+                      type: "OBJECT",
+                      properties: {
+                        title: { type: "STRING", description: "Short headline for the card" },
+                        summary: { type: "STRING", description: "Concise, helpful summary of the source or findings" },
+                        category: { type: "STRING", description: "Short tag like Web Source, History, Live Data, Geography, or Note" },
+                        sourceName: { type: "STRING", description: "Optional source name such as Wikipedia, USGS, BBC, etc." },
+                        url: { type: "STRING", description: "Optional URL for the source" }
+                      },
+                      required: ["title", "summary"]
+                    }
+                  },
+                  {
+                    name: "toggle_dashboard",
+                    description: "Open, close, or clear the Source Dashboard.",
+                    parameters: {
+                      type: "OBJECT",
+                      properties: {
+                        action: { type: "STRING", enum: ["open", "close", "clear"] }
+                      },
+                      required: ["action"]
+                    }
+                  },
+                  {
+                    name: "remove_dashboard_card",
+                    description: "Remove a card from the Source Dashboard by matching part of its title.",
+                    parameters: {
+                      type: "OBJECT",
+                      properties: {
+                        title: { type: "STRING", description: "Title or keyword of the card to remove" }
+                      },
+                      required: ["title"]
+                    }
+                  },
+                  {
+                    name: "move_dashboard_card",
+                    description: "Rearrange or move a source card on the Source Dashboard to a new position.",
+                    parameters: {
+                      type: "OBJECT",
+                      properties: {
+                        title: { type: "STRING", description: "Title or keyword of the card to move" },
+                        action: { type: "STRING", enum: ["top", "bottom", "up", "down", "position"], description: "Where to move the card" },
+                        targetPosition: { type: "NUMBER", description: "1-based position when action is 'position'" },
+                        beforeTitle: { type: "STRING", description: "Optional: place before the card matching this title" },
+                        afterTitle: { type: "STRING", description: "Optional: place after the card matching this title" }
+                      },
+                      required: ["title"]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        };
+        ws.send(JSON.stringify(setupMsg));
+
+        try {
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          inputCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const source = inputCtx.createMediaStreamSource(micStream);
+          processor = inputCtx.createScriptProcessor(4096, 1, 1);
+          source.connect(processor);
+          processor.connect(inputCtx.destination);
+          processor.onaudioprocess = (e) => {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            const pcmBuffer = float32To16kPCM(e.inputBuffer.getChannelData(0), inputCtx.sampleRate);
+            ws.send(JSON.stringify({
+              realtimeInput: { audio: { data: arrayBufferToBase64(pcmBuffer), mimeType: "audio/pcm;rate=16000" } }
+            }));
+          };
+          setStatus('Live — Ready for anything', 'bg-emerald-400 animate-pulse');
+        } catch (_) {
+          setStatus('Mic permission denied', 'bg-rose-500');
+          endLiveSession();
+        }
+      };
+
+      ws.onmessage = async (event) => {
+        let data;
+        try {
+          data = JSON.parse(event.data instanceof Blob ? await event.data.text() : event.data);
+        } catch (_) { return; }
+
+        if (data.serverContent && data.serverContent.interrupted) clearOutputAudio();
+        if (data.serverContent && data.serverContent.modelTurn && data.serverContent.modelTurn.parts) {
+          for (const part of data.serverContent.modelTurn.parts) {
+            if (part.inlineData && part.inlineData.data) playPCM24k(part.inlineData.data);
+          }
+        }
+        if (data.toolCall && data.toolCall.functionCalls) {
+          setAvatarWorking(true);
+          const responses = [];
+          for (const fc of data.toolCall.functionCalls) {
+            if (fc.name === 'fly_to_place') {
+              const { name, lat, lng, altitudeMeters, summary } = fc.args;
+              await showPlaceOnGlobe(name, lat, lng, summary, altitudeMeters);
+              saveMemory(`Explored ${name}`);
+              transcriptEl.textContent = `Viewing ${name}`;
+              responses.push({ id: fc.id, name: fc.name, response: { result: `Camera flew to ${name}.` } });
+            } else if (fc.name === 'toggle_layer') {
+              const { layer, enabled } = fc.args;
+              await setLayerState(layer, enabled);
+              transcriptEl.textContent = `${layer} ${enabled ? 'enabled' : 'hidden'}`;
+              responses.push({ id: fc.id, name: fc.name, response: { result: `Layer ${layer} is now ${enabled ? 'ON' : 'OFF'}.` } });
+            } else if (fc.name === 'get_live_data') {
+              const { type, lat, lng } = fc.args;
+              if (type === 'weather') {
+                const w = await fetchLiveWeather(lat, lng);
+                responses.push({ id: fc.id, name: fc.name, response: { result: w ? `Live weather: ${w.tempF}°F, ${w.condition}, wind ${w.windMph} mph, local time ${w.localTime}.` : 'Unavailable.' } });
+              } else {
+                const q = await fetchLiveEarthquakes();
+                const top = q.slice().sort((a, b) => b.mag - a.mag).slice(0, 5).map(x => `M${x.mag.toFixed(1)} ${x.place}`).join('; ');
+                responses.push({ id: fc.id, name: fc.name, response: { result: `${q.length} quakes in 24h. Top: ${top || 'None'}` } });
+              }
+            } else if (fc.name === 'remember_fact') {
+              saveMemory(fc.args.note);
+              transcriptEl.textContent = 'Saved to memory';
+              responses.push({ id: fc.id, name: fc.name, response: { result: 'Memory saved.' } });
+            } else if (fc.name === 'draw_custom_overlay') {
+              const { label, color, type, points, clearPrevious } = fc.args;
+              if (clearPrevious) customOverlayDS.entities.removeAll();
+              const cesiumColor = Cesium.Color.fromCssColorString(color || '#22d3ee');
+              if (type === 'line' && Array.isArray(points) && points.length >= 2) {
+                const degrees = [];
+                points.forEach(p => { degrees.push(Number(p.lng), Number(p.lat)); });
+                customOverlayDS.entities.add({
+                  name: label,
+                  polyline: {
+                    positions: Cesium.Cartesian3.fromDegreesArray(degrees),
+                    width: 3,
+                    material: cesiumColor,
+                    clampToGround: true
+                  },
+                  properties: { desc: `AI overlay: ${label}` }
+                });
+              } else if (type === 'point' && Array.isArray(points)) {
+                points.forEach(p => {
+                  customOverlayDS.entities.add({
+                    name: p.name || label,
+                    position: Cesium.Cartesian3.fromDegrees(Number(p.lng), Number(p.lat)),
+                    point: { pixelSize: 9, color: cesiumColor, outlineColor: Cesium.Color.WHITE, outlineWidth: 2, heightReference: Cesium.HeightReference.CLAMP_TO_GROUND },
+                    properties: { desc: label }
+                  });
+                });
+              }
+              transcriptEl.textContent = `Overlay: ${label}`;
+              responses.push({ id: fc.id, name: fc.name, response: { result: `Drew custom ${type} overlay "${label}" with ${(points || []).length} points.` } });
+            } else if (fc.name === 'start_tour') {
+              const { title, stops } = fc.args;
+              const created = await startGuidedTour(title, stops);
+              if (created && created.length) {
+                transcriptEl.textContent = `Tour: ${title} (${created.length} stops)`;
+                responses.push({ id: fc.id, name: fc.name, response: { result: `Tour "${title}" started with ${created.length} stops. Camera is now at Stop 1: ${created[0].name}. Narrate what happened here as a lively tour guide, then invite the user to say "next stop" when ready.` } });
+              } else {
+                responses.push({ id: fc.id, name: fc.name, response: { result: 'Could not create tour: no valid stops provided.' } });
+              }
+            } else if (fc.name === 'tour_step') {
+              if (!activeTour) {
+                responses.push({ id: fc.id, name: fc.name, response: { result: 'No tour is currently active.' } });
+              } else {
+                const { action, stopNumber } = fc.args;
+                let targetIdx = activeTour.index;
+                if (action === 'next') targetIdx = activeTour.index + 1;
+                else if (action === 'prev') targetIdx = activeTour.index - 1;
+                else if (action === 'goto' && stopNumber != null) targetIdx = Number(stopNumber) - 1;
+                if (targetIdx >= activeTour.stops.length) {
+                  clearTour();
+                  responses.push({ id: fc.id, name: fc.name, response: { result: 'That was the final stop—the tour is now complete.' } });
+                } else {
+                  await goToTourStop(targetIdx, false);
+                  const s = activeTour.stops[activeTour.index];
+                  transcriptEl.textContent = `Stop ${activeTour.index + 1}/${activeTour.stops.length}: ${s.name}`;
+                  responses.push({ id: fc.id, name: fc.name, response: { result: `Moved to Stop ${activeTour.index + 1} of ${activeTour.stops.length}: ${s.name}. Narrate what happened here.` } });
+                }
+              }
+            } else if (fc.name === 'control_avatar') {
+              const args = fc.args || {};
+              const updates = [];
+              if (args.position) {
+                const pos = setAvatarPosition(args.position);
+                updates.push(pos === 'home' ? 'tucked into home dock' : `moved to ${pos}`);
+              }
+              if (args.scale != null) {
+                const s = setAvatarScale(args.scale);
+                updates.push(`resized to ${Math.round(s * 100)}%`);
+              }
+              const msg = updates.length ? `Avatar ${updates.join(' and ')}.` : 'Avatar updated.';
+              transcriptEl.textContent = msg;
+              responses.push({ id: fc.id, name: fc.name, response: { result: msg } });
+            } else if (fc.name === 'set_voice_volume') {
+              const v = setVoiceVolume(fc.args && fc.args.volume);
+              const pct = Math.round(v * 100);
+              transcriptEl.textContent = `Voice volume: ${pct}%`;
+              responses.push({ id: fc.id, name: fc.name, response: { result: `Voice volume set to ${pct}%.` } });
+            } else if (fc.name === 'camera_control') {
+              const action = (fc.args && fc.args.action) || 'reset';
+              if (action === 'zoom_in') {
+                viewer.camera.zoomIn(viewer.camera.positionCartographic.height * 0.45);
+                transcriptEl.textContent = 'Zoomed in';
+              } else if (action === 'zoom_out') {
+                viewer.camera.zoomOut(Math.max(150000, viewer.camera.positionCartographic.height * 0.8));
+                transcriptEl.textContent = 'Zoomed out';
+              } else {
+                viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(-40, 28, 18000000), duration: 1.4 });
+                transcriptEl.textContent = 'View reset';
+              }
+              responses.push({ id: fc.id, name: fc.name, response: { result: `Camera performed ${action}.` } });
+            } else if (fc.name === 'clear_overlays') {
+              customOverlayDS.entities.removeAll();
+              transcriptEl.textContent = 'Custom overlays cleared';
+              responses.push({ id: fc.id, name: fc.name, response: { result: 'Cleared all custom overlays.' } });
+            } else if (fc.name === 'add_dashboard_card') {
+              const card = addDashboardCard(fc.args || {});
+              transcriptEl.textContent = `Pinned: ${card.title}`;
+              responses.push({ id: fc.id, name: fc.name, response: { result: `Added "${card.title}" to the Source Dashboard.` } });
+            } else if (fc.name === 'toggle_dashboard') {
+              const act = (fc.args && fc.args.action) || 'open';
+              if (act === 'open') {
+                setDashboardOpen(true);
+                transcriptEl.textContent = 'Dashboard opened';
+                responses.push({ id: fc.id, name: fc.name, response: { result: 'Source Dashboard is now open.' } });
+              } else if (act === 'close') {
+                setDashboardOpen(false);
+                transcriptEl.textContent = 'Dashboard closed';
+                responses.push({ id: fc.id, name: fc.name, response: { result: 'Source Dashboard is now closed.' } });
+              } else {
+                localStorage.removeItem(DASH_KEY);
+                renderDashCards();
+                transcriptEl.textContent = 'Dashboard cleared';
+                responses.push({ id: fc.id, name: fc.name, response: { result: 'Cleared all cards from the Source Dashboard.' } });
+              }
+            } else if (fc.name === 'remove_dashboard_card') {
+              const ok = removeDashboardCardByTitle(fc.args && fc.args.title);
+              transcriptEl.textContent = ok ? 'Card removed' : 'Card not found';
+              responses.push({ id: fc.id, name: fc.name, response: { result: ok ? 'Removed card from dashboard.' : 'No matching card found on dashboard.' } });
+            } else if (fc.name === 'move_dashboard_card') {
+              const res = moveDashboardCardByVoice(fc.args || {});
+              transcriptEl.textContent = res.ok ? 'Card moved' : 'Card not found';
+              responses.push({ id: fc.id, name: fc.name, response: { result: res.msg } });
+            } else if (fc.name === 'end_tour') {
+              clearTour();
+              transcriptEl.textContent = 'Tour ended';
+              responses.push({ id: fc.id, name: fc.name, response: { result: 'Tour ended and route cleared.' } });
+            } else if (fc.name === 'get_visible_layers_summary') {
+              const active = [];
+              if (show3DTiles) active.push('Google 3D Buildings');
+              if (showPopulation) active.push(`Population 3D Bars (${popInstancesMeta.length} cities)`);
+              if (showCables) active.push('Underwater Internet Cables');
+              if (showQuakes) active.push('Live USGS Earthquakes');
+              if (showBorders) active.push('Country Borders');
+              if (showUSStates) active.push('US State Borders');
+              if (showWorldStates) active.push('World States/Provinces');
+              const carto = viewer.camera.positionCartographic;
+              const lat = Cesium.Math.toDegrees(carto.latitude).toFixed(2);
+              const lng = Cesium.Math.toDegrees(carto.longitude).toFixed(2);
+              const altKm = Math.round(carto.height / 1000);
+              responses.push({ id: fc.id, name: fc.name, response: { result: `Camera is over ${lat}°, ${lng}° at ${altKm} km altitude. Active layers: ${active.join(', ') || 'None'}.` } });
+            }
+          }
+          if (responses.length > 0 && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+          }
+          setAvatarWorking(false);
+        }
+      };
+      ws.onerror = () => setStatus('Connection error — check API key', 'bg-rose-500');
+      ws.onclose = () => endLiveSession();
+    }
+
+    function endLiveSession() {
+      isSessionActive = false;
+      clearOutputAudio();
+      if (processor) { processor.disconnect(); processor = null; }
+      if (inputCtx) { inputCtx.close(); inputCtx = null; }
+      if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+      if (ws) { try { ws.close(); } catch (_) {} ws = null; }
+      avatarEl.classList.remove('live-active');
+      setStatus(getApiKey() ? 'Ready — Tap Atlas to talk' : 'Tap Key to connect Gemini Live', getApiKey() ? 'bg-emerald-400' : 'bg-slate-400');
+    }
+
+    avatarEl.addEventListener('click', () => isSessionActive ? endLiveSession() : startLiveSession());
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { scope: './' }));
+    }
+  </script>
+</body>
+</html>
