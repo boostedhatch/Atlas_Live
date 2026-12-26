@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#090808" />
   <link rel="manifest" href="manifest.json" />
-  <title>Atlas Live v34 — War Room Command Center</title>
+  <title>Atlas Live v35 — War Room Command Center</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cesium.com/downloads/cesiumjs/releases/1.148.1/Build/Cesium/Cesium.js"></script>
   <link href="https://cesium.com/downloads/cesiumjs/releases/1.148.1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
@@ -57,21 +57,22 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; color: #a8a29e;
     }
 
-    /* Orbital Astrolabe Avatar */
+    /* Orbital Astrolabe Avatar (fixed resize scale) */
     #atlasAvatar {
       position: fixed; width: 90px; height: 90px; z-index: 38; pointer-events: auto; cursor: pointer;
-      transition: left 0.7s cubic-bezier(0.22,1,0.36,1), top 0.7s cubic-bezier(0.22,1,0.36,1), transform 0.4s ease, opacity 0.45s ease;
-      opacity: 0.86; filter: drop-shadow(0 0 24px rgba(99,102,241,0.85)) drop-shadow(0 0 14px rgba(34,211,238,0.75));
+      transition: left 0.6s cubic-bezier(0.22,1,0.36,1), top 0.6s cubic-bezier(0.22,1,0.36,1), transform 0.35s ease, opacity 0.45s ease;
+      transform-origin: center center;
+      opacity: 0.88; filter: drop-shadow(0 0 24px rgba(99,102,241,0.85)) drop-shadow(0 0 14px rgba(34,211,238,0.75));
       user-select: none; -webkit-tap-highlight-color: transparent; --atlas-scale: 1;
     }
-    #atlasAvatar.pos-home { left: -120px; top: 50%; transform: translate(0,-50%) scale(0.15) !important; opacity: 0; pointer-events: none; }
+    #atlasAvatar.pos-home { left: -120px; top: 50%; transform: translate(0,-50%) scale(0.15); opacity: 0; pointer-events: none; }
     #atlasAvatar.pos-left { left: 20px; top: 50%; transform: translate(0,-50%) scale(var(--atlas-scale,1)); opacity: 1; }
     #atlasAvatar.pos-right { left: calc(100vw - 112px); top: 50%; transform: translate(0,-50%) scale(var(--atlas-scale,1)); opacity: 1; }
-    #atlasAvatar.pos-top-left { left: 18px; top: 108px; transform: translate(0,0) scale(calc(0.88*var(--atlas-scale,1))); opacity: 1; }
-    #atlasAvatar.pos-top-right { left: calc(100vw - 110px); top: 108px; transform: translate(0,0) scale(calc(0.88*var(--atlas-scale,1))); opacity: 1; }
-    #atlasAvatar.pos-bottom-left { left: 18px; top: calc(100vh - 196px); transform: translate(0,0) scale(calc(0.88*var(--atlas-scale,1))); opacity: 1; }
-    #atlasAvatar.pos-bottom-right { left: calc(100vw - 110px); top: calc(100vh - 196px); transform: translate(0,0) scale(calc(0.88*var(--atlas-scale,1))); opacity: 1; }
-    #atlasAvatar.pos-center { left: 50%; top: 50%; transform: translate(-50%,-50%) scale(calc(1.18*var(--atlas-scale,1))); opacity: 1; }
+    #atlasAvatar.pos-top-left { left: 18px; top: 108px; transform: translate(0,0) scale(var(--atlas-scale,1)); opacity: 1; }
+    #atlasAvatar.pos-top-right { left: calc(100vw - 110px); top: 108px; transform: translate(0,0) scale(var(--atlas-scale,1)); opacity: 1; }
+    #atlasAvatar.pos-bottom-left { left: 18px; top: calc(100vh - 196px); transform: translate(0,0) scale(var(--atlas-scale,1)); opacity: 1; }
+    #atlasAvatar.pos-bottom-right { left: calc(100vw - 110px); top: calc(100vh - 196px); transform: translate(0,0) scale(var(--atlas-scale,1)); opacity: 1; }
+    #atlasAvatar.pos-center { left: 50%; top: 50%; transform: translate(-50%,-50%) scale(var(--atlas-scale,1)); opacity: 1; }
     .astro-float { animation: astroFloat 5.2s ease-in-out infinite; }
     @keyframes astroFloat { 0%,100%{transform:translateY(0) rotate(-2deg)} 50%{transform:translateY(-6px) rotate(2deg)} }
     .astro-ring-1 { transform-origin: 50px 50px; animation: spinSlow 14s linear infinite; }
@@ -115,7 +116,7 @@
     }
     .wr-panel { flex: 1; overflow-y: auto; padding: 12px 16px 80px; width: 100%; }
 
-    /* Free-Form Board Canvas */
+    /* Free-Form Board Canvas + Top-Left Tool Strip */
     #wrBoardViewport {
       position: relative; flex: 1; overflow: auto; touch-action: pan-x pan-y;
       background-image: linear-gradient(rgba(234,88,12,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(234,88,12,0.05) 1px, transparent 1px);
@@ -123,9 +124,29 @@
     }
     #wrBoardCanvas { position: relative; width: 2200px; height: 1500px; min-width: 100%; min-height: 100%; }
     #wrLinksSvg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+    #wrInkCanvas { position: absolute; inset: 0; width: 2200px; height: 1500px; z-index: 15; pointer-events: none; touch-action: none; }
+    #wrInkCanvas.active-ink { pointer-events: auto; cursor: crosshair; }
     #wrBoardViewport.drop-hover { outline: 2px dashed rgba(249,115,22,0.85); outline-offset: -8px; }
 
-    /* Free-Form Node Cards & Folders */
+    #wrToolStrip {
+      position: fixed; top: 112px; left: 12px; z-index: 42;
+      display: flex; flex-direction: column; gap: 6px;
+      background: rgba(14, 10, 9, 0.94); border: 1px solid rgba(234, 88, 12, 0.55);
+      border-radius: 10px; padding: 6px; backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.65);
+    }
+    #wrToolStrip button {
+      font-size: 11px; font-weight: 700; padding: 6px 9px; border-radius: 7px;
+      color: #d6d3d1; background: rgba(28, 18, 14, 0.7); border: 1px solid transparent;
+      cursor: pointer; display: flex; align-items: center; gap: 5px;
+    }
+    #wrToolStrip button:hover { color: #ffedd5; background: rgba(154,52,18,0.28); }
+    #wrToolStrip button.active-tool {
+      color: #fff7ed; background: rgba(234, 88, 12, 0.45); border-color: rgba(251, 146, 60, 0.85);
+      box-shadow: 0 0 10px rgba(234,88,12,0.35);
+    }
+
+    /* Free-Form Node Cards, Folders & Table Cards */
     .wr-node {
       position: absolute; z-index: 5; min-width: 160px; min-height: 82px;
       background: linear-gradient(145deg, rgba(26,15,10,0.95) 0%, rgba(13,10,10,0.97) 100%);
@@ -133,6 +154,7 @@
       box-shadow: 0 6px 20px rgba(0,0,0,0.55), inset 0 0 18px rgba(194,65,12,0.08);
       border-radius: 10px; padding: 10px; color: #f5f5f4;
       user-select: none; touch-action: none; transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      display: flex; flex-direction: column;
     }
     .wr-node:hover { border-color: rgba(251,146,60,0.8); }
     .wr-node.selected-node {
@@ -148,6 +170,17 @@
       background: linear-gradient(145deg, rgba(44,24,10,0.95) 0%, rgba(18,12,8,0.97) 100%);
       border: 1.5px solid rgba(245,158,11,0.7);
     }
+    .wr-table-wrap { flex: 1; overflow: auto; margin-top: 6px; border: 1px solid rgba(234,88,12,0.28); border-radius: 6px; }
+    .wr-table { width: 100%; border-collapse: collapse; font-size: 10px; text-align: left; }
+    .wr-table th {
+      position: sticky; top: 0; background: rgba(67, 20, 7, 0.96); color: #fdba74;
+      padding: 4px 6px; border-bottom: 1px solid rgba(234,88,12,0.5);
+      cursor: pointer; white-space: nowrap; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .wr-table th:hover { background: rgba(154, 52, 18, 0.96); }
+    .wr-table td { padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,0.06); color: #e7e5e4; white-space: nowrap; }
+    .wr-table tr:nth-child(even) td { background: rgba(255,255,255,0.025); }
+
     .wr-resize-handle {
       display: none; position: absolute; right: 2px; bottom: 2px; width: 20px; height: 20px;
       cursor: nwse-resize; z-index: 10; border-right: 3px solid #fb923c; border-bottom: 3px solid #fb923c;
@@ -184,8 +217,6 @@
       height: 440px; width: 100%; border-radius: 12px;
       border: 1px solid rgba(34,211,238,0.45); background: #070b12; z-index: 1;
     }
-    .leaflet-popup-content-wrapper { background: #0e0a09; color: #f5f5f4; border: 1px solid rgba(34,211,238,0.6); }
-    .leaflet-popup-tip { background: #0e0a09; }
   </style>
 </head>
 <body class="text-slate-100 font-sans antialiased select-none">
@@ -237,7 +268,7 @@
     <div class="bg-[#0e0a09]/88 backdrop-blur-md border border-orange-900/60 px-3 py-1.5 rounded-xl pointer-events-auto">
       <div class="text-xs font-bold tracking-wider uppercase flex items-center gap-1.5 text-orange-50">
         <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-        Atlas v34
+        Atlas v35
       </div>
       <div id="status" class="text-[10px] text-stone-400">Tap Key to connect</div>
     </div>
@@ -262,10 +293,6 @@
     <label class="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-stone-800/70 cursor-pointer text-xs"><span>Live Earthquakes (USGS)</span><input id="toggleQuakes" type="checkbox" class="accent-rose-500 w-4 h-4" /></label>
     <label class="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-stone-800/70 cursor-pointer text-xs"><span>Country Borders</span><input id="toggleBorders" type="checkbox" checked class="accent-sky-500 w-4 h-4" /></label>
     <label class="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-stone-800/70 cursor-pointer text-xs"><span>US State Borders</span><input id="toggleUSStates" type="checkbox" checked class="accent-indigo-400 w-4 h-4" /></label>
-    <div class="pt-2 border-t border-stone-800 space-y-1">
-      <div class="flex items-center justify-between px-1"><span class="text-[10px] font-bold uppercase text-violet-300">Memory</span><button id="clearMemoryBtn" class="text-[10px] text-rose-400">Clear</button></div>
-      <ul id="memoryList" class="text-[11px] text-stone-300 space-y-1 max-h-28 overflow-y-auto px-1"></ul>
-    </div>
   </div>
 
   <!-- War Room Multi-Tab Command Dashboard -->
@@ -285,9 +312,9 @@
     </div>
 
     <!-- TAB: FREE-FORM BOARD CANVAS -->
-    <div id="tab-board" class="flex-1 flex flex-col min-h-0 overflow-hidden">
+    <div id="tab-board" class="flex-1 flex flex-col min-h-0 overflow-hidden relative">
       <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b border-orange-950/80 bg-[#0d0908]/90 shrink-0">
-        <div class="text-[10px] text-stone-400">Long-press blank space for <b>Add Folder</b> · Tap cards for <b>Link / Unlink / Resize / Rename</b> · Drop/paste screenshots</div>
+        <div class="text-[10px] text-stone-400">Use top-left tools to <b>Draw / Erase</b> · Long-press blank space for <b>Add Folder</b> · Tap cards for <b>Link / Resize / Rename</b></div>
         <div class="flex items-center gap-1.5 flex-wrap">
           <button id="addNoteBtn" class="text-[10px] text-orange-100 bg-orange-900/40 hover:bg-orange-800/60 px-2.5 py-1 rounded border border-orange-700/60">+ Note</button>
           <button id="addFolderBtn" class="text-[10px] text-amber-200 bg-amber-900/35 hover:bg-amber-800/55 px-2.5 py-1 rounded border border-amber-600/60">+ Folder</button>
@@ -297,10 +324,20 @@
           <button id="dashClearBtn" class="text-[10px] text-rose-300 px-2 py-1 rounded border border-rose-900/70 hover:bg-rose-950/50">Clear</button>
         </div>
       </div>
+
+      <!-- Top-Left Tool Strip: Pointer / Draw / Erase / Clear Ink -->
+      <div id="wrToolStrip">
+        <button id="toolPointer" class="active-tool" title="Pointer (Select / Move / Link)">↖ Pointer</button>
+        <button id="toolDraw" title="Draw Freehand Ink">✎ Draw</button>
+        <button id="toolErase" title="Erase Ink">⌫ Erase</button>
+        <button id="toolClearInk" title="Clear All Ink">✕ Clear Ink</button>
+      </div>
+
       <div id="wrBoardViewport">
         <div id="wrBoardCanvas">
           <svg id="wrLinksSvg"></svg>
           <div id="wrNodesLayer"></div>
+          <canvas id="wrInkCanvas" width="2200" height="1500"></canvas>
         </div>
       </div>
     </div>
@@ -325,7 +362,6 @@
           <span id="repeaterMapCount" class="ml-auto font-mono text-cyan-300">0 shown</span>
         </div>
         <div id="repeaterMap"></div>
-        <!-- ONLY the clicked repeater's details show up here -->
         <div id="selectedRepeaterCard" class="dash-card text-xs text-stone-400 text-center py-4">
           Tap any repeater dot on the map above to view its call sign, frequency, offset, tone, and mode.
         </div>
@@ -357,7 +393,7 @@
         <div class="dash-card">
           <span class="dash-card-tag">External Research</span>
           <div class="text-sm font-semibold text-orange-50 mt-1">Webb Online Document Archive</div>
-          <div class="text-xs text-stone-300 mt-1">Quick-jump straight to Webb Online for deep page-level queries, or ask Atlas to find open-access scientific papers with Page 1 PDF previews.</div>
+          <div class="text-xs text-stone-300 mt-1">Quick-jump straight to Webb Online for deep page-level queries, or ask Atlas to build sortable table cards &amp; find open-access scientific papers.</div>
           <a href="https://app.thewebb.io" target="_blank" rel="noopener noreferrer" class="mt-3 inline-block bg-stone-800 hover:bg-stone-700 border border-orange-700/60 text-orange-200 text-[11px] font-semibold px-3 py-1.5 rounded-lg">Open Webb Online &nearr;</a>
         </div>
       </div>
@@ -527,12 +563,7 @@
       { callsign: 'W7SEA', frequency: 146.960, offset: -0.6, tone: '103.5', mode: 'FM', city: 'Seattle, WA', lat: 47.6062, lng: -122.3321 }
     ];
     let repeaterData = [], repeatersLoaded = false, leafletMap = null, leafletLayer = null;
-
-    function bandHex(freqMhz) {
-      if (freqMhz >= 144 && freqMhz <= 148) return '#22d3ee';
-      if (freqMhz >= 420 && freqMhz <= 450) return '#fb923c';
-      return '#c084fc';
-    }
+    function bandHex(freqMhz) { return (freqMhz >= 144 && freqMhz <= 148) ? '#22d3ee' : (freqMhz >= 420 && freqMhz <= 450) ? '#fb923c' : '#c084fc'; }
 
     function showSelectedRepeaterCard(r) {
       const box = document.getElementById('selectedRepeaterCard');
@@ -541,50 +572,24 @@
       box.className = 'dash-card';
       box.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span class="font-mono font-bold text-cyan-300 text-base">${escapeHtml(r.callsign)}</span>
-            <span class="dash-card-tag">${r.frequency} MHz</span>
-          </div>
-          <button onclick="window.flyRep(${r.lat},${r.lng},'${escapeHtml(r.callsign)}',${r.frequency},${r.offset},'${escapeHtml(r.tone)}','${escapeHtml(r.mode)}','${escapeHtml(r.city)}')"
-            class="bg-cyan-700 hover:bg-cyan-600 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg">
-            Fly on 3D Globe
-          </button>
+          <div class="flex items-center gap-2"><span class="font-mono font-bold text-cyan-300 text-base">${escapeHtml(r.callsign)}</span><span class="dash-card-tag">${r.frequency} MHz</span></div>
+          <button onclick="window.flyRep(${r.lat},${r.lng},'${escapeHtml(r.callsign)}',${r.frequency},${r.offset},'${escapeHtml(r.tone)}','${escapeHtml(r.mode)}','${escapeHtml(r.city)}')" class="bg-cyan-700 hover:bg-cyan-600 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg">Fly on 3D Globe</button>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 text-[11px]">
-          <div class="bg-black/40 border border-stone-800 rounded-lg px-2.5 py-1.5">
-            <div class="text-[9px] uppercase text-stone-500">Location</div>
-            <div class="text-stone-200 font-medium truncate">${escapeHtml(r.city)}</div>
-          </div>
-          <div class="bg-black/40 border border-stone-800 rounded-lg px-2.5 py-1.5">
-            <div class="text-[9px] uppercase text-stone-500">Offset</div>
-            <div class="text-stone-200 font-mono">${offSign}${r.offset} MHz</div>
-          </div>
-          <div class="bg-black/40 border border-stone-800 rounded-lg px-2.5 py-1.5">
-            <div class="text-[9px] uppercase text-stone-500">Tone / PL</div>
-            <div class="text-stone-200 font-mono">${escapeHtml(r.tone)}</div>
-          </div>
-          <div class="bg-black/40 border border-stone-800 rounded-lg px-2.5 py-1.5">
-            <div class="text-[9px] uppercase text-stone-500">Mode</div>
-            <div class="text-stone-200 font-mono">${escapeHtml(r.mode)}</div>
-          </div>
+          <div class="bg-black/40 border border-stone-800 rounded-lg px-2.5 py-1.5"><div class="text-[9px] uppercase text-stone-500">Location</div><div class="text-stone-200 font-medium truncate">${escapeHtml(r.city)}</div></div>
+          <div class="bg-black/40 border border-stone-800 rounded-lg px-2.5 py-1.5"><div class="text-[9px] uppercase text-stone-500">Offset</div><div class="text-stone-200 font-mono">${offSign}${r.offset} MHz</div></div>
+          <div class="bg-black/40 border border-stone-800 rounded-lg px-2.5 py-1.5"><div class="text-[9px] uppercase text-stone-500">Tone / PL</div><div class="text-stone-200 font-mono">${escapeHtml(r.tone)}</div></div>
+          <div class="bg-black/40 border border-stone-800 rounded-lg px-2.5 py-1.5"><div class="text-[9px] uppercase text-stone-500">Mode</div><div class="text-stone-200 font-mono">${escapeHtml(r.mode)}</div></div>
         </div>`;
     }
 
     async function ensureRepeatersLoaded(force = false) {
       if (repeatersLoaded && !force) return;
       setStatus('Loading US Ham Repeaters...', 'bg-cyan-400 animate-pulse');
-      let parsed = [];
-      let raw = null;
+      let parsed = [], raw = null;
       const targetUrl = 'https://hearham.com/api/repeaters/v1';
-      for (const url of [
-        targetUrl,
-        'https://api.allorigins.win/raw?url=' + encodeURIComponent(targetUrl),
-        'https://corsproxy.io/?url=' + encodeURIComponent(targetUrl)
-      ]) {
-        try {
-          const res = await fetch(url);
-          if (res.ok) { raw = await res.json(); break; }
-        } catch (_) {}
+      for (const url of [targetUrl, 'https://api.allorigins.win/raw?url=' + encodeURIComponent(targetUrl), 'https://corsproxy.io/?url=' + encodeURIComponent(targetUrl)]) {
+        try { const res = await fetch(url); if (res.ok) { raw = await res.json(); break; } } catch (_) {}
       }
       if (raw) {
         const arr = Array.isArray(raw) ? raw : (raw.repeaters || raw.data || []);
@@ -594,16 +599,7 @@
           .map(r => {
             const f = Number(r.frequency) > 1000 ? Number(r.frequency) / 1e6 : Number(r.frequency || 0);
             const off = Number(r.offset) > 1000 ? Number(r.offset) / 1e6 : Number(r.offset || 0);
-            return {
-              callsign: String(r.callsign || 'UNK').toUpperCase(),
-              frequency: Number(f.toFixed(4)),
-              offset: Number(off.toFixed(3)),
-              tone: String(r.decode || r.encode || r.tone || 'CSQ'),
-              mode: String(r.modes || r.mode || 'FM'),
-              city: String(r.city || r.location || 'USA'),
-              lat: Number(r.latitude),
-              lng: Number(r.longitude)
-            };
+            return { callsign: String(r.callsign || 'UNK').toUpperCase(), frequency: Number(f.toFixed(4)), offset: Number(off.toFixed(3)), tone: String(r.decode || r.encode || r.tone || 'CSQ'), mode: String(r.modes || r.mode || 'FM'), city: String(r.city || r.location || 'USA'), lat: Number(r.latitude), lng: Number(r.longitude) };
           });
       }
       repeaterData = parsed.length > 0 ? parsed : FALLBACK_REPEATERS;
@@ -620,16 +616,13 @@
       renderRepeaterTab(document.getElementById('repeaterSearchInput').value);
       setStatus(`Loaded ${repeaterData.length.toLocaleString()} US repeaters`, 'bg-cyan-400');
     }
-
     function initLeafletRepeaterMap() {
       if (leafletMap) { setTimeout(() => leafletMap.invalidateSize(), 80); return; }
       leafletMap = L.map('repeaterMap', { center: [38.5, -96.5], zoom: 4, preferCanvas: true });
-      // Free Esri Dark Gray Canvas (no API key required)
       L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: '&copy; Esri', maxZoom: 16 }).addTo(leafletMap);
       L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, pane: 'overlayPane' }).addTo(leafletMap);
       leafletLayer = L.layerGroup().addTo(leafletMap);
     }
-
     function renderRepeaterTab(filterText) {
       initLeafletRepeaterMap();
       const q = String(filterText || '').trim().toLowerCase();
@@ -644,7 +637,6 @@
         });
       }
     }
-
     window.flyRep = (lat, lng, call, freq, off, tone, mode, city) => {
       setDashboardOpen(false);
       showPlaceOnGlobe(`${call} Repeater`, lat, lng, `Channel: ${freq} MHz\nOffset: ${off >= 0 ? '+' : ''}${off} MHz\nTone: ${tone}\nMode: ${mode}\nLocation: ${city}`, 90000);
@@ -674,8 +666,7 @@
             const data = await res.json();
             (data.events || []).slice(0, 4).forEach(ev => {
               const comp = ev.competitions && ev.competitions[0]; if (!comp) return;
-              const away = comp.competitors.find(c => c.homeAway === 'away');
-              const home = comp.competitors.find(c => c.homeAway === 'home');
+              const away = comp.competitors.find(c => c.homeAway === 'away'), home = comp.competitors.find(c => c.homeAway === 'home');
               const st = comp.status && comp.status.type, state = st ? st.state : 'pre', detail = st ? (st.shortDetail || st.detail || '') : '';
               if (!away || !home) return;
               const aN = away.team.abbreviation || away.team.shortDisplayName, hN = home.team.abbreviation || home.team.shortDisplayName;
@@ -701,9 +692,7 @@
                 }
               }
             } catch (_) {}
-          } else {
-            items.push(`<span class="ticker-tag">${sym}</span>(Add Finnhub key in Key modal)`);
-          }
+          } else items.push(`<span class="ticker-tag">${sym}</span>(Add Finnhub key in Key modal)`);
         }
         try {
           const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,dogecoin&vs_currencies=usd&include_24hr_change=true');
@@ -726,14 +715,13 @@
     }
     saveTickerPrefs(getTickerPrefs()); refreshTickerData(); setInterval(refreshTickerData, 90000);
 
-    // 4. WAR ROOM FREE-FORM CANVAS (Nodes, Folders, Link/Unlink Lines, Resize, Rename, Long-Press, Drag-Drop)
-    const BOARD_KEY = 'atlas_wr_board_v1';
+    // 4. WAR ROOM FREE-FORM CANVAS (Nodes, Tables, Folders, Link/Unlink Lines, Resize, Rename, Long-Press)
+    const BOARD_KEY = 'atlas_wr_board_v1', INK_KEY = 'atlas_wr_ink_v1';
     function loadBoard() {
       try { const d = JSON.parse(localStorage.getItem(BOARD_KEY) || '{}'); return { items: Array.isArray(d.items) ? d.items : [], links: Array.isArray(d.links) ? d.links : [] }; }
       catch (_) { return { items: [], links: [] }; }
     }
-    let boardState = loadBoard();
-    let selectedNodeId = null, resizingNodeId = null;
+    let boardState = loadBoard(), selectedNodeId = null, resizingNodeId = null;
     const nodesLayer = document.getElementById('wrNodesLayer'), linksSvg = document.getElementById('wrLinksSvg');
     const nodePopup = document.getElementById('wrNodePopup'), canvasPopup = document.getElementById('wrCanvasPopup');
 
@@ -756,12 +744,9 @@
     function renderLinks() {
       linksSvg.innerHTML = `<defs><filter id="glow"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>` +
         boardState.links.map(l => {
-          const a = boardState.items.find(i => i.id === l.from && !i.folderId);
-          const b = boardState.items.find(i => i.id === l.to && !i.folderId);
+          const a = boardState.items.find(i => i.id === l.from && !i.folderId), b = boardState.items.find(i => i.id === l.to && !i.folderId);
           if (!a || !b) return '';
-          const ax = a.x + (a.w || 220) / 2, ay = a.y + (a.h || 120) / 2;
-          const bx = b.x + (b.w || 220) / 2, by = b.y + (b.h || 120) / 2;
-          return `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#fb923c" stroke-width="2.5" stroke-opacity="0.88" filter="url(#glow)" />`;
+          return `<line x1="${a.x + (a.w||220)/2}" y1="${a.y + (a.h||120)/2}" x2="${b.x + (b.w||220)/2}" y2="${b.y + (b.h||120)/2}" stroke="#fb923c" stroke-width="2.5" stroke-opacity="0.88" filter="url(#glow)" />`;
         }).join('');
     }
     function createBoardItem(opts) {
@@ -769,30 +754,47 @@
         id: 'n_' + Date.now() + '_' + Math.floor(Math.random() * 999),
         type: opts.type || 'note', title: opts.title || 'New Note',
         summary: opts.summary || '', url: opts.url || '', img: opts.img || '',
-        x: opts.x != null ? opts.x : 40 + (boardState.items.length * 24) % 300,
+        columns: opts.columns || null, rows: opts.rows || null, sortCol: -1, sortAsc: true,
+        x: opts.x != null ? opts.x : 80 + (boardState.items.length * 24) % 300,
         y: opts.y != null ? opts.y : 40 + (boardState.items.length * 24) % 240,
-        w: opts.w || (opts.type === 'folder' ? 190 : 235),
-        h: opts.h || (opts.type === 'folder' ? 105 : 140),
-        folderId: opts.folderId || null, lat: opts.lat ?? null, lng: opts.lng ?? null
+        w: opts.w || (opts.type === 'folder' ? 190 : opts.type === 'table' ? 420 : 235),
+        h: opts.h || (opts.type === 'folder' ? 105 : opts.type === 'table' ? 240 : 140),
+        folderId: opts.folderId || null
       };
       boardState.items.push(item); saveBoard(); renderBoard();
       return item;
     }
+    window.sortTableCard = (id, colIdx) => {
+      const item = boardState.items.find(i => i.id === id);
+      if (!item || !Array.isArray(item.rows)) return;
+      if (item.sortCol === colIdx) item.sortAsc = !item.sortAsc; else { item.sortCol = colIdx; item.sortAsc = true; }
+      item.rows.sort((a, b) => {
+        const va = a[colIdx] ?? '', vb = b[colIdx] ?? '';
+        const na = parseFloat(String(va).replace(/[^0-9.-]/g, '')), nb = parseFloat(String(vb).replace(/[^0-9.-]/g, ''));
+        if (!isNaN(na) && !isNaN(nb)) return item.sortAsc ? na - nb : nb - na;
+        return item.sortAsc ? String(va).localeCompare(String(vb)) : String(vb).localeCompare(String(va));
+      });
+      saveBoard(); renderBoard();
+    };
+    function exportTableCsv(item) {
+      if (!item.columns || !item.rows) return;
+      const lines = [item.columns.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')];
+      item.rows.forEach(r => lines.push(r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+      a.download = `${(item.title || 'table').replace(/[^a-z0-9]/gi, '_').slice(0, 32)}.csv`; a.click();
+    }
     function showNodePopup(item, clientX, clientY) {
       hidePopups();
       const btns = [];
-      if (selectedNodeId && selectedNodeId !== item.id) {
-        const linked = hasLink(selectedNodeId, item.id);
-        btns.push(`<button id="popLinkBtn">${linked ? 'Unlink' : 'Link'}</button>`);
-      } else {
-        btns.push(`<button id="popStartLinkBtn">Select to Link</button>`);
-      }
+      if (selectedNodeId && selectedNodeId !== item.id) btns.push(`<button id="popLinkBtn">${hasLink(selectedNodeId, item.id) ? 'Unlink' : 'Link'}</button>`);
+      else btns.push(`<button id="popStartLinkBtn">Select to Link</button>`);
       btns.push(`<button id="popResizeBtn">${resizingNodeId === item.id ? 'Done Resize' : 'Resize'}</button>`);
       btns.push(`<button id="popRenameBtn">Rename</button>`);
+      if (item.type === 'table') btns.push(`<button id="popCsvBtn">CSV</button>`);
       if (item.type !== 'folder') btns.push(`<button id="popPdfBtn">Save PDF</button>`);
       btns.push(`<button id="popDelBtn" class="danger">Delete</button>`);
       nodePopup.innerHTML = btns.join('');
-      nodePopup.style.left = `${Math.min(window.innerWidth - 260, Math.max(8, clientX))}px`;
+      nodePopup.style.left = `${Math.min(window.innerWidth - 280, Math.max(8, clientX))}px`;
       nodePopup.style.top = `${Math.min(window.innerHeight - 60, Math.max(40, clientY - 46))}px`;
       nodePopup.classList.remove('hidden');
 
@@ -801,13 +803,9 @@
       const slb = document.getElementById('popStartLinkBtn');
       if (slb) slb.onclick = () => { selectedNodeId = item.id; hidePopups(); renderBoard(); setStatus('Tap a second card to Link/Unlink', 'bg-orange-400'); };
       document.getElementById('popResizeBtn').onclick = () => { resizingNodeId = resizingNodeId === item.id ? null : item.id; hidePopups(); renderBoard(); };
-      document.getElementById('popRenameBtn').onclick = () => {
-        hidePopups();
-        const nt = prompt('Rename item:', item.title);
-        if (nt !== null && nt.trim()) { item.title = nt.trim(); saveBoard(); renderBoard(); }
-      };
-      const pb = document.getElementById('popPdfBtn');
-      if (pb) pb.onclick = () => { hidePopups(); exportItemToPdf(item); };
+      document.getElementById('popRenameBtn').onclick = () => { hidePopups(); const nt = prompt('Rename item:', item.title); if (nt !== null && nt.trim()) { item.title = nt.trim(); saveBoard(); renderBoard(); } };
+      const cb = document.getElementById('popCsvBtn'); if (cb) cb.onclick = () => { hidePopups(); exportTableCsv(item); };
+      const pb = document.getElementById('popPdfBtn'); if (pb) pb.onclick = () => { hidePopups(); exportItemToPdf(item); };
       document.getElementById('popDelBtn').onclick = () => {
         boardState.items = boardState.items.filter(i => i.id !== item.id);
         boardState.links = boardState.links.filter(l => l.from !== item.id && l.to !== item.id);
@@ -818,8 +816,7 @@
     function openFolderModal(folder) {
       document.getElementById('folderModalTitle').textContent = `📁 ${folder.title}`;
       const inside = boardState.items.filter(i => i.folderId === folder.id);
-      const box = document.getElementById('folderModalItems');
-      box.innerHTML = inside.length ? inside.map(i => `
+      document.getElementById('folderModalItems').innerHTML = inside.length ? inside.map(i => `
         <div class="dash-card flex items-start justify-between gap-2">
           <div class="min-w-0">
             <div class="text-xs font-semibold text-orange-100">${escapeHtml(i.title)}</div>
@@ -827,13 +824,10 @@
             ${i.img ? `<img src="${i.img}" class="mt-1.5 max-h-24 rounded border border-stone-700" />` : ''}
           </div>
           <button class="text-[10px] text-amber-300 border border-amber-700/60 px-2 py-1 rounded shrink-0" onclick="window.removeFromFolder('${i.id}')">Remove</button>
-        </div>`).join('') : '<div class="text-xs text-stone-400 text-center py-4">Folder is empty. Long-press & drag any War Room item onto this folder.</div>';
+        </div>`).join('') : '<div class="text-xs text-stone-400 text-center py-4">Folder is empty. Drag any item onto this folder.</div>';
       document.getElementById('folderModal').classList.remove('hidden');
     }
-    window.removeFromFolder = (id) => {
-      const it = boardState.items.find(i => i.id === id);
-      if (it) { it.folderId = null; it.x = 60; it.y = 60; saveBoard(); renderBoard(); document.getElementById('folderModal').classList.add('hidden'); }
-    };
+    window.removeFromFolder = (id) => { const it = boardState.items.find(i => i.id === id); if (it) { it.folderId = null; it.x = 120; it.y = 60; saveBoard(); renderBoard(); document.getElementById('folderModal').classList.add('hidden'); } };
     document.getElementById('closeFolderModalBtn').addEventListener('click', () => document.getElementById('folderModal').classList.add('hidden'));
 
     function renderBoard() {
@@ -841,46 +835,40 @@
       nodesLayer.innerHTML = topItems.map(item => {
         const isSel = selectedNodeId === item.id, isRes = resizingNodeId === item.id;
         const count = item.type === 'folder' ? boardState.items.filter(c => c.folderId === item.id).length : 0;
-        return `
-          <div class="wr-node ${item.type === 'folder' ? 'wr-folder' : ''} ${isSel ? 'selected-node' : ''} ${isRes ? 'resizing-mode' : ''}"
-               data-id="${item.id}" style="left:${item.x}px; top:${item.y}px; width:${item.w}px; height:${item.h}px;">
-            <div class="flex items-center justify-between gap-1 mb-1">
-              <span class="dash-card-tag">${item.type === 'folder' ? `FOLDER · ${count}` : escapeHtml(item.type)}</span>
-            </div>
-            <div class="text-xs font-bold text-orange-50 truncate">${item.type === 'folder' ? '📁 ' : ''}${escapeHtml(item.title)}</div>
-            ${item.summary ? `<div class="text-[11px] text-stone-300 mt-1 overflow-hidden leading-snug" style="max-height:calc(100% - 56px)">${escapeHtml(item.summary)}</div>` : ''}
+        let inner = '';
+        if (item.type === 'table' && Array.isArray(item.columns) && Array.isArray(item.rows)) {
+          inner = `<div class="wr-table-wrap"><table class="wr-table"><thead><tr>${item.columns.map((c, idx) => `<th onclick="event.stopPropagation();window.sortTableCard('${item.id}',${idx})">${escapeHtml(c)}${item.sortCol===idx?(item.sortAsc?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${item.rows.map(r => `<tr>${item.columns.map((_, ci) => `<td>${escapeHtml(r[ci] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+        } else {
+          inner = `${item.summary ? `<div class="text-[11px] text-stone-300 mt-1 overflow-hidden leading-snug" style="max-height:calc(100% - 56px)">${escapeHtml(item.summary)}</div>` : ''}
             ${item.img ? `<img src="${item.img}" draggable="false" class="mt-1.5 w-full object-contain rounded border border-orange-950" style="max-height:calc(100% - 52px)" />` : ''}
-            ${item.url ? `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-orange-400 underline block mt-1 truncate">Open Link &nearr;</a>` : ''}
-            <div class="wr-resize-handle" data-resize="${item.id}"></div>
-          </div>`;
+            ${item.url ? `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-orange-400 underline block mt-1 truncate">Open Link &nearr;</a>` : ''}`;
+        }
+        return `<div class="wr-node ${item.type === 'folder' ? 'wr-folder' : ''} ${isSel ? 'selected-node' : ''} ${isRes ? 'resizing-mode' : ''}"
+          data-id="${item.id}" style="left:${item.x}px; top:${item.y}px; width:${item.w}px; height:${item.h}px;">
+          <div class="flex items-center justify-between gap-1 mb-1 shrink-0"><span class="dash-card-tag">${item.type === 'folder' ? `FOLDER · ${count}` : escapeHtml(item.type)}</span></div>
+          <div class="text-xs font-bold text-orange-50 truncate shrink-0">${item.type === 'folder' ? '📁 ' : ''}${escapeHtml(item.title)}</div>
+          ${inner}
+          <div class="wr-resize-handle" data-resize="${item.id}"></div>
+        </div>`;
       }).join('');
-      renderLinks();
-      saveBoard();
+      renderLinks(); saveBoard();
 
       nodesLayer.querySelectorAll('.wr-node').forEach(el => {
         const id = el.dataset.id, item = boardState.items.find(i => i.id === id);
         let dragStart = null, moved = false, resizing = false;
-
         const rHandle = el.querySelector('.wr-resize-handle');
         if (rHandle) {
-          rHandle.addEventListener('pointerdown', (e) => {
-            e.stopPropagation(); resizing = true; rHandle.setPointerCapture(e.pointerId);
-            dragStart = { x: e.clientX, y: e.clientY, w: item.w, h: item.h };
-          });
+          rHandle.addEventListener('pointerdown', (e) => { e.stopPropagation(); resizing = true; rHandle.setPointerCapture(e.pointerId); dragStart = { x: e.clientX, y: e.clientY, w: item.w, h: item.h }; });
           rHandle.addEventListener('pointermove', (e) => {
             if (!resizing || !dragStart) return;
-            item.w = Math.max(160, dragStart.w + (e.clientX - dragStart.x));
-            item.h = Math.max(82, dragStart.h + (e.clientY - dragStart.y));
-            el.style.width = item.w + 'px'; el.style.height = item.h + 'px';
-            renderLinks();
+            item.w = Math.max(160, dragStart.w + (e.clientX - dragStart.x)); item.h = Math.max(82, dragStart.h + (e.clientY - dragStart.y));
+            el.style.width = item.w + 'px'; el.style.height = item.h + 'px'; renderLinks();
           });
           rHandle.addEventListener('pointerup', () => { resizing = false; dragStart = null; saveBoard(); });
         }
-
         el.addEventListener('pointerdown', (e) => {
-          if (e.target.tagName === 'A' || e.target.classList.contains('wr-resize-handle')) return;
-          dragStart = { x: e.clientX, y: e.clientY, ix: item.x, iy: item.y }; moved = false;
-          el.setPointerCapture(e.pointerId);
+          if (e.target.tagName === 'A' || e.target.tagName === 'TH' || e.target.classList.contains('wr-resize-handle')) return;
+          dragStart = { x: e.clientX, y: e.clientY, ix: item.x, iy: item.y }; moved = false; el.setPointerCapture(e.pointerId);
         });
         el.addEventListener('pointermove', (e) => {
           if (!dragStart || resizing) return;
@@ -888,40 +876,65 @@
           if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
           if (moved) {
             item.x = Math.max(0, dragStart.ix + dx); item.y = Math.max(0, dragStart.iy + dy);
-            el.style.left = item.x + 'px'; el.style.top = item.y + 'px';
-            renderLinks();
-            if (item.type !== 'folder') {
-              nodesLayer.querySelectorAll('.wr-folder').forEach(fEl => {
-                const fr = fEl.getBoundingClientRect();
-                fEl.classList.toggle('folder-drop-target', e.clientX >= fr.left && e.clientX <= fr.right && e.clientY >= fr.top && e.clientY <= fr.bottom);
-              });
-            }
+            el.style.left = item.x + 'px'; el.style.top = item.y + 'px'; renderLinks();
+            if (item.type !== 'folder') nodesLayer.querySelectorAll('.wr-folder').forEach(fEl => {
+              const fr = fEl.getBoundingClientRect(); fEl.classList.toggle('folder-drop-target', e.clientX >= fr.left && e.clientX <= fr.right && e.clientY >= fr.top && e.clientY <= fr.bottom);
+            });
           }
         });
         el.addEventListener('pointerup', (e) => {
           if (!dragStart || resizing) return;
           if (moved) {
-            if (item.type !== 'folder') {
-              nodesLayer.querySelectorAll('.wr-folder').forEach(fEl => {
-                const fr = fEl.getBoundingClientRect();
-                fEl.classList.remove('folder-drop-target');
-                if (e.clientX >= fr.left && e.clientX <= fr.right && e.clientY >= fr.top && e.clientY <= fr.bottom) {
-                  item.folderId = fEl.dataset.id;
-                  setStatus(`Moved "${item.title}" into folder`, 'bg-amber-400');
-                }
-              });
-            }
+            if (item.type !== 'folder') nodesLayer.querySelectorAll('.wr-folder').forEach(fEl => {
+              const fr = fEl.getBoundingClientRect(); fEl.classList.remove('folder-drop-target');
+              if (e.clientX >= fr.left && e.clientX <= fr.right && e.clientY >= fr.top && e.clientY <= fr.bottom) { item.folderId = fEl.dataset.id; setStatus(`Moved "${item.title}" into folder`, 'bg-amber-400'); }
+            });
             saveBoard(); renderBoard();
           } else {
-            if (selectedNodeId && selectedNodeId !== item.id) showNodePopup(item, e.clientX, e.clientY);
-            else if (item.type === 'folder') { openFolderModal(item); showNodePopup(item, e.clientX, e.clientY); }
-            else showNodePopup(item, e.clientX, e.clientY);
+            if (item.type === 'folder' && !(selectedNodeId && selectedNodeId !== item.id)) openFolderModal(item);
+            showNodePopup(item, e.clientX, e.clientY);
           }
           dragStart = null;
         });
       });
     }
     renderBoard();
+
+    // Top-Left Tool Strip: Pointer / Draw / Erase / Clear Ink
+    const inkCanvas = document.getElementById('wrInkCanvas'), inkCtx = inkCanvas.getContext('2d');
+    let wrTool = 'pointer', isDrawingInk = false, lastInkPt = null;
+    try {
+      const savedInk = localStorage.getItem(INK_KEY);
+      if (savedInk) { const im = new Image(); im.onload = () => inkCtx.drawImage(im, 0, 0); im.src = savedInk; }
+    } catch (_) {}
+    function setWrTool(mode) {
+      wrTool = mode;
+      document.getElementById('toolPointer').classList.toggle('active-tool', mode === 'pointer');
+      document.getElementById('toolDraw').classList.toggle('active-tool', mode === 'draw');
+      document.getElementById('toolErase').classList.toggle('active-tool', mode === 'erase');
+      inkCanvas.classList.toggle('active-ink', mode === 'draw' || mode === 'erase');
+    }
+    document.getElementById('toolPointer').onclick = () => setWrTool('pointer');
+    document.getElementById('toolDraw').onclick = () => setWrTool('draw');
+    document.getElementById('toolErase').onclick = () => setWrTool('erase');
+    document.getElementById('toolClearInk').onclick = () => { inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height); localStorage.removeItem(INK_KEY); setStatus('Ink cleared', 'bg-orange-400'); };
+    function inkPos(e) { const r = inkCanvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+    inkCanvas.addEventListener('pointerdown', (e) => { if (wrTool === 'pointer') return; isDrawingInk = true; lastInkPt = inkPos(e); inkCanvas.setPointerCapture(e.pointerId); });
+    inkCanvas.addEventListener('pointermove', (e) => {
+      if (!isDrawingInk || !lastInkPt) return;
+      const pt = inkPos(e);
+      inkCtx.save();
+      if (wrTool === 'erase') {
+        inkCtx.globalCompositeOperation = 'destination-out'; inkCtx.lineWidth = 26;
+      } else {
+        inkCtx.globalCompositeOperation = 'source-over'; inkCtx.strokeStyle = '#fb923c'; inkCtx.lineWidth = 3;
+      }
+      inkCtx.lineCap = 'round'; inkCtx.beginPath(); inkCtx.moveTo(lastInkPt.x, lastInkPt.y); inkCtx.lineTo(pt.x, pt.y); inkCtx.stroke();
+      inkCtx.restore(); lastInkPt = pt;
+    });
+    inkCanvas.addEventListener('pointerup', () => {
+      if (isDrawingInk) { isDrawingInk = false; lastInkPt = null; try { localStorage.setItem(INK_KEY, inkCanvas.toDataURL('image/png')); } catch (_) {} }
+    });
 
     // Long-press on empty War Room space -> Add Folder / Note / Image
     const boardViewport = document.getElementById('wrBoardViewport');
@@ -939,10 +952,9 @@
       document.getElementById('cpImg').onclick = () => { hidePopups(); document.getElementById('addImageInput').click(); };
     }
     boardViewport.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.wr-node')) return;
+      if (wrTool !== 'pointer' || e.target.closest('.wr-node')) return;
       hidePopups(); selectedNodeId = null; renderBoard();
-      clearTimeout(lpTimer);
-      lpTimer = setTimeout(() => openCanvasMenu(e.clientX, e.clientY), 550);
+      clearTimeout(lpTimer); lpTimer = setTimeout(() => openCanvasMenu(e.clientX, e.clientY), 550);
     });
     ['pointerup','pointermove','pointercancel'].forEach(ev => boardViewport.addEventListener(ev, () => clearTimeout(lpTimer)));
     boardViewport.addEventListener('contextmenu', (e) => { if (!e.target.closest('.wr-node')) { e.preventDefault(); openCanvasMenu(e.clientX, e.clientY); } });
@@ -969,21 +981,13 @@
       e.preventDefault(); boardViewport.classList.remove('drop-hover');
       const rect = document.getElementById('wrBoardCanvas').getBoundingClientRect();
       const x = Math.max(20, e.clientX - rect.left - 80), y = Math.max(20, e.clientY - rect.top - 40);
-      for (const f of e.dataTransfer.files) {
-        if (f.type.startsWith('image/')) createBoardItem({ type: 'image', title: f.name.replace(/\.[^.]+$/, ''), img: await compressImageFile(f), x, y, w: 260, h: 200 });
-      }
+      for (const f of e.dataTransfer.files) if (f.type.startsWith('image/')) createBoardItem({ type: 'image', title: f.name.replace(/\.[^.]+$/, ''), img: await compressImageFile(f), x, y, w: 260, h: 200 });
     });
     window.addEventListener('paste', async (e) => {
       if (document.getElementById('atlasDashboard').classList.contains('hidden-dash')) return;
-      for (const it of (e.clipboardData && e.clipboardData.items) || []) {
-        if (it.type.startsWith('image/')) {
-          const f = it.getAsFile(); if (f) createBoardItem({ type: 'image', title: 'Pasted Screenshot', img: await compressImageFile(f), w: 260, h: 200 });
-        }
-      }
+      for (const it of (e.clipboardData && e.clipboardData.items) || []) if (it.type.startsWith('image/')) { const f = it.getAsFile(); if (f) createBoardItem({ type: 'image', title: 'Pasted Screenshot', img: await compressImageFile(f), w: 260, h: 200 }); }
     });
-    document.getElementById('addImageInput').addEventListener('change', async (e) => {
-      const f = e.target.files[0]; if (f) createBoardItem({ type: 'image', title: f.name.replace(/\.[^.]+$/, ''), img: await compressImageFile(f), w: 260, h: 200 });
-    });
+    document.getElementById('addImageInput').addEventListener('change', async (e) => { const f = e.target.files[0]; if (f) createBoardItem({ type: 'image', title: f.name.replace(/\.[^.]+$/, ''), img: await compressImageFile(f), w: 260, h: 200 }); });
     document.getElementById('addNoteBtn').addEventListener('click', () => { const t = prompt('Note title:', 'Intel Note'); if (t !== null) { const s = prompt('Details:', ''); createBoardItem({ type: 'note', title: t || 'Note', summary: s || '' }); } });
     document.getElementById('addFolderBtn').addEventListener('click', () => { const n = prompt('Folder name:', 'New Folder'); if (n !== null) createBoardItem({ type: 'folder', title: n || 'Folder' }); });
     document.getElementById('dashClearBtn').addEventListener('click', () => { if (confirm('Clear all War Room items and links?')) { boardState = { items: [], links: [] }; saveBoard(); renderBoard(); } });
@@ -994,8 +998,7 @@
       try {
         const res = await fetch(`https://export.arxiv.org/api/query?search_query=all:${encodeURIComponent(query)}&max_results=1`);
         if (res.ok) {
-          const xml = new DOMParser().parseFromString(await res.text(), 'text/xml');
-          const entry = xml.querySelector('entry');
+          const entry = new DOMParser().parseFromString(await res.text(), 'text/xml').querySelector('entry');
           if (entry) {
             const id = (entry.querySelector('id')?.textContent || '').trim();
             paper = { title: (entry.querySelector('title')?.textContent || '').replace(/\s+/g, ' ').trim(), summary: (entry.querySelector('summary')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 320), url: id, pdfUrl: id.replace('/abs/', '/pdf/') + '.pdf' };
@@ -1005,22 +1008,16 @@
       if (!paper) {
         try {
           const res = await fetch(`https://api.openalex.org/works?search=${encodeURIComponent(query)}&per-page=1`);
-          if (res.ok) {
-            const w = (await res.json()).results?.[0];
-            if (w) paper = { title: w.display_name, summary: `${w.publication_year || ''} · OpenAlex indexed paper.`, url: w.doi || w.id, pdfUrl: w.open_access?.oa_url || '' };
-          }
+          if (res.ok) { const w = (await res.json()).results?.[0]; if (w) paper = { title: w.display_name, summary: `${w.publication_year || ''} · OpenAlex indexed paper.`, url: w.doi || w.id, pdfUrl: w.open_access?.oa_url || '' }; }
         } catch (_) {}
       }
       if (!paper) return { error: 'No matching paper found.' };
       let thumb = '';
       if (paper.pdfUrl && window.pdfjsLib) {
         try {
-          const pdf = await pdfjsLib.getDocument(paper.pdfUrl).promise;
-          const page = await pdf.getPage(1);
-          const vp = page.getViewport({ scale: 0.75 });
+          const pdf = await pdfjsLib.getDocument(paper.pdfUrl).promise, page = await pdf.getPage(1), vp = page.getViewport({ scale: 0.75 });
           const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
-          await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-          thumb = c.toDataURL('image/jpeg', 0.72);
+          await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; thumb = c.toDataURL('image/jpeg', 0.72);
         } catch (_) {}
       }
       createBoardItem({ type: 'paper', title: paper.title, summary: paper.summary, url: paper.url, img: thumb, w: 265, h: thumb ? 270 : 170 });
@@ -1031,9 +1028,16 @@
       if (!window.jspdf) return;
       const doc = new jspdf.jsPDF();
       doc.setFontSize(14); doc.text(doc.splitTextToSize(item.title || 'Atlas Brief', 180), 15, 20);
-      doc.setFontSize(10); doc.text(doc.splitTextToSize(item.summary || '', 180), 15, 36);
-      if (item.url) doc.text(`Source: ${item.url}`, 15, 110);
-      if (item.img) try { doc.addImage(item.img, 'JPEG', 15, 120, 120, 140); } catch (_) {}
+      doc.setFontSize(10);
+      if (item.type === 'table' && Array.isArray(item.columns) && Array.isArray(item.rows)) {
+        let y = 34;
+        doc.text(item.columns.join(' | ').slice(0, 105), 15, y); y += 7;
+        item.rows.slice(0, 32).forEach(r => { doc.text(r.join(' | ').slice(0, 105), 15, y); y += 6; });
+      } else {
+        doc.text(doc.splitTextToSize(item.summary || '', 180), 15, 36);
+        if (item.url) doc.text(`Source: ${item.url}`, 15, 110);
+        if (item.img) try { doc.addImage(item.img, 'JPEG', 15, 120, 120, 140); } catch (_) {}
+      }
       doc.save(`${(item.title || 'atlas-brief').replace(/[^a-z0-9]/gi, '_').slice(0, 32)}.pdf`);
     }
 
@@ -1058,7 +1062,7 @@
 
     // 7. UI NAVIGATION & BACKUP
     const dashEl = document.getElementById('atlasDashboard');
-    function setDashboardOpen(open) { dashEl.classList.toggle('hidden-dash', !open); if (open && !document.getElementById('tab-repeaters').classList.contains('hidden')) { ensureRepeatersLoaded().then(() => setTimeout(() => leafletMap && leafletMap.invalidateSize(), 100)); } }
+    function setDashboardOpen(open) { dashEl.classList.toggle('hidden-dash', !open); if (open && !document.getElementById('tab-repeaters').classList.contains('hidden')) ensureRepeatersLoaded().then(() => setTimeout(() => leafletMap && leafletMap.invalidateSize(), 100)); }
     document.getElementById('dashBtn').addEventListener('click', () => setDashboardOpen(dashEl.classList.contains('hidden-dash')));
     document.getElementById('dashCloseBtn').addEventListener('click', () => setDashboardOpen(false));
     document.querySelectorAll('.wr-tab').forEach(btn => {
@@ -1079,7 +1083,7 @@
     });
     document.getElementById('dashExportBtn').addEventListener('click', () => {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(boardState, null, 2)], { type: 'application/json' }));
-      a.download = `atlas-v34-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      a.download = `atlas-v35-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
     });
     document.getElementById('dashImportInput').addEventListener('change', (e) => {
       const f = e.target.files[0]; if (!f) return;
@@ -1115,12 +1119,22 @@
     });
     if (getApiKey()) setStatus('Ready — Tap Atlas to talk', 'bg-emerald-400');
 
-    // 8. AVATAR + GEMINI LIVE API
+    // 8. AVATAR (fixed resize) + GEMINI LIVE API
     const avatarEl = document.getElementById('atlasAvatar'), homeDockEl = document.getElementById('atlasHomeDock');
     let avatarPos = 'right', avatarScale = parseFloat(localStorage.getItem('atlas_scale') || '1.0'), isSessionActive = false;
-    function setAvatarScale(v) { avatarScale = Math.max(0.4, Math.min(2.2, Number(v) || 1)); localStorage.setItem('atlas_scale', String(avatarScale)); avatarEl.style.setProperty('--atlas-scale', String(avatarScale)); }
+    function setAvatarScale(v) {
+      avatarScale = Math.max(0.4, Math.min(2.4, Number(v) || 1));
+      localStorage.setItem('atlas_scale', String(avatarScale));
+      avatarEl.style.setProperty('--atlas-scale', String(avatarScale));
+      setStatus(`Atlas scale: ${avatarScale.toFixed(2)}x`, 'bg-emerald-400');
+    }
     setAvatarScale(avatarScale);
-    function setAvatarPosition(pos) { const p = String(pos || 'right').toLowerCase().replace(/\s+/g, '-'); avatarPos = p === 'hide' ? 'home' : p; avatarEl.className = `pos-${avatarPos}` + (isSessionActive ? ' live-active' : ''); homeDockEl.classList.toggle('visible', avatarPos === 'home'); }
+    function setAvatarPosition(pos) {
+      const p = String(pos || 'right').toLowerCase().replace(/\s+/g, '-');
+      avatarPos = p === 'hide' ? 'home' : p;
+      avatarEl.className = `pos-${avatarPos}` + (isSessionActive ? ' live-active' : '');
+      homeDockEl.classList.toggle('visible', avatarPos === 'home');
+    }
     homeDockEl.addEventListener('click', () => setAvatarPosition('right'));
 
     let ws = null, micStream = null, inputCtx = null, processor = null, outputCtx = null, nextPlayTime = 0, activeSources = [];
@@ -1149,12 +1163,13 @@
           setup: {
             model: "models/gemini-live-1",
             generationConfig: { responseModalities: ["AUDIO"] },
-            systemInstruction: { parts: [{ text: "You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Use find_scientific_paper to locate papers and render Page 1 onto the War Room Board. Use control_ticker when asked to adjust ticker visibility. Use control_avatar to move or resize yourself." }] },
+            systemInstruction: { parts: [{ text: "You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. When asked to build a table, comparison, or structured dataset list, ALWAYS use create_table_card with columns and rows. When asked to resize yourself, call control_avatar with a numeric scale (e.g. 0.6 smaller, 1.5 bigger, 1.0 default). Use find_scientific_paper to locate papers and render Page 1 onto the War Room Board." }] },
             tools: [{ googleSearch: {} }, { functionDeclarations: [
               { name: "fly_to_place", parameters: { type: "OBJECT", properties: { name: { type: "STRING" }, lat: { type: "NUMBER" }, lng: { type: "NUMBER" }, summary: { type: "STRING" } }, required: ["name", "lat", "lng"] } },
               { name: "toggle_layer", parameters: { type: "OBJECT", properties: { layer: { type: "STRING" }, enabled: { type: "BOOLEAN" } }, required: ["layer", "enabled"] } },
               { name: "control_avatar", parameters: { type: "OBJECT", properties: { position: { type: "STRING" }, scale: { type: "NUMBER" } } } },
               { name: "control_ticker", parameters: { type: "OBJECT", properties: { enabled: { type: "BOOLEAN" }, showNews: { type: "BOOLEAN" }, showSports: { type: "BOOLEAN" }, showStocks: { type: "BOOLEAN" } } } },
+              { name: "create_table_card", description: "Create a sortable spreadsheet-style table card on the War Room Board.", parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, columns: { type: "ARRAY", items: { type: "STRING" } }, rows: { type: "ARRAY", items: { type: "ARRAY", items: { type: "STRING" } } } }, required: ["title", "columns", "rows"] } },
               { name: "find_scientific_paper", description: "Search arXiv/OpenAlex for a scientific paper and pin its link + Page 1 screenshot to the War Room.", parameters: { type: "OBJECT", properties: { query: { type: "STRING" } }, required: ["query"] } },
               { name: "add_calendar_event", parameters: { type: "OBJECT", properties: { summary: { type: "STRING" }, startIso: { type: "STRING" } }, required: ["summary", "startIso"] } },
               { name: "add_dashboard_card", parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, summary: { type: "STRING" }, url: { type: "STRING" } }, required: ["title", "summary"] } }
@@ -1167,7 +1182,7 @@
           const source = inputCtx.createMediaStreamSource(micStream); processor = inputCtx.createScriptProcessor(4096, 1, 1);
           source.connect(processor); processor.connect(inputCtx.destination);
           processor.onaudioprocess = (e) => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ realtimeInput: { audio: { data: ab2b64(f32to16k(e.inputBuffer.getChannelData(0), inputCtx.sampleRate)), mimeType: "audio/pcm;rate=16000" } } })); };
-          setStatus('Atlas v34 — Listening', 'bg-emerald-400 animate-pulse');
+          setStatus('Atlas v35 — Listening', 'bg-emerald-400 animate-pulse');
         } catch (_) { setStatus('Mic permission denied', 'bg-rose-500'); endLiveSession(); }
       };
       ws.onmessage = async (event) => {
@@ -1180,8 +1195,9 @@
             const a = fc.args || {};
             if (fc.name === 'fly_to_place') { showPlaceOnGlobe(a.name, a.lat, a.lng, a.summary); responses.push({ id: fc.id, name: fc.name, response: { result: 'Done' } }); }
             else if (fc.name === 'toggle_layer') { await setLayerState(a.layer, a.enabled); responses.push({ id: fc.id, name: fc.name, response: { result: 'Done' } }); }
-            else if (fc.name === 'control_avatar') { if (a.position) setAvatarPosition(a.position); if (a.scale != null) setAvatarScale(a.scale); responses.push({ id: fc.id, name: fc.name, response: { result: 'Done' } }); }
+            else if (fc.name === 'control_avatar') { if (a.position) setAvatarPosition(a.position); if (a.scale != null) setAvatarScale(a.scale); responses.push({ id: fc.id, name: fc.name, response: { result: `Updated position=${avatarPos}, scale=${avatarScale.toFixed(2)}` } }); }
             else if (fc.name === 'control_ticker') { const p = getTickerPrefs(); Object.assign(p, a); saveTickerPrefs(p); await refreshTickerData(); responses.push({ id: fc.id, name: fc.name, response: { result: 'Ticker updated' } }); }
+            else if (fc.name === 'create_table_card') { createBoardItem({ type: 'table', title: a.title, columns: a.columns || [], rows: a.rows || [] }); setDashboardOpen(true); responses.push({ id: fc.id, name: fc.name, response: { result: `Created table "${a.title}" on War Room Board.` } }); }
             else if (fc.name === 'find_scientific_paper') { const r = await findScientificPaper(a.query); responses.push({ id: fc.id, name: fc.name, response: { result: r.ok ? `Pinned "${r.title}" to War Room.` : r.error } }); }
             else if (fc.name === 'add_calendar_event') { const r = await addGoogleCalendarEvent(a); responses.push({ id: fc.id, name: fc.name, response: { result: r.ok ? 'Added' : r.error } }); }
             else if (fc.name === 'add_dashboard_card') { createBoardItem({ type: 'intel', title: a.title, summary: a.summary, url: a.url || '' }); setDashboardOpen(true); responses.push({ id: fc.id, name: fc.name, response: { result: 'Pinned' } }); }
