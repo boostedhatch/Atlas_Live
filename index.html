@@ -1,3 +1,5 @@
+Here is the complete, updated index.html for Atlas Live v35 with the lower repeater card removed, inline dark-mode Leaflet pop-ups directly next to each repeater pin, the taller #repeaterMap, the top-left drawing toolbar (Pointer / Draw / Erase / Clear Ink), the create_table_card voice tool, the voice resize fix, and Google Calendar OAuth all included.
+Paste this straight into index.html in boostedhatch/Atlas_Live, commit, wait ~60 seconds, and clear site data in Chrome so sw.js loads the fresh build.
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -212,11 +214,13 @@
     .wr-popup button:hover { background: rgba(234,88,12,0.45); }
     .wr-popup button.danger { color: #fecaca; background: rgba(153,27,27,0.35); border-color: rgba(220,38,38,0.5); }
 
-    /* Embedded Repeater Leaflet Map */
+    /* Embedded Repeater Leaflet Map + Dark Pop-Ups */
     #repeaterMap {
-      height: 440px; width: 100%; border-radius: 12px;
+      height: 68vh; min-height: 440px; width: 100%; border-radius: 12px;
       border: 1px solid rgba(34,211,238,0.45); background: #070b12; z-index: 1;
     }
+    .leaflet-popup-content-wrapper { background: #0e0a09; color: #f5f5f4; border: 1px solid rgba(34,211,238,0.6); }
+    .leaflet-popup-tip { background: #0e0a09; }
   </style>
 </head>
 <body class="text-slate-100 font-sans antialiased select-none">
@@ -342,13 +346,13 @@
       </div>
     </div>
 
-    <!-- TAB: REPEATERS (EMBEDDED USA LEAFLET MAP + SELECTED REPEATER CARD ONLY) -->
+    <!-- TAB: REPEATERS (EMBEDDED USA LEAFLET MAP WITH INLINE POP-UPS ONLY) -->
     <div id="tab-repeaters" class="wr-panel hidden">
       <div class="max-w-6xl mx-auto space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="text-xs font-bold uppercase tracking-wider text-cyan-300">US Amateur Radio Repeaters — Live USA Map</div>
-            <div class="text-[11px] text-stone-400">Tap any repeater dot on the map to inspect its details below.</div>
+            <div class="text-[11px] text-stone-400">Tap any repeater dot to open its details right next to the pin.</div>
           </div>
           <div class="flex items-center gap-2">
             <input id="repeaterSearchInput" type="text" placeholder="Filter callsign / city / freq..." class="bg-[#120e0c] border border-orange-900/60 rounded-lg px-2.5 py-1.5 text-xs text-orange-50 focus:outline-none focus:border-cyan-400" />
@@ -362,9 +366,6 @@
           <span id="repeaterMapCount" class="ml-auto font-mono text-cyan-300">0 shown</span>
         </div>
         <div id="repeaterMap"></div>
-        <div id="selectedRepeaterCard" class="dash-card text-xs text-stone-400 text-center py-4">
-          Tap any repeater dot on the map above to view its call sign, frequency, offset, tone, and mode.
-        </div>
       </div>
     </div>
 
@@ -546,7 +547,7 @@
       } catch (_) {}
     })();
 
-    // 2. US HAM RADIO REPEATERS (Esri Dark Gray USA Map + CORS-Proxy Fallback + Single Selected Card)
+    // 2. US HAM RADIO REPEATERS (Esri Dark Gray USA Map + CORS-Proxy Fallback + Inline Pop-Ups)
     const FALLBACK_REPEATERS = [
       { callsign: 'N4SER', frequency: 146.730, offset: -0.6, tone: '123.0', mode: 'FM / SCHEART', city: 'White Hall, SC', lat: 32.6815, lng: -80.7082 },
       { callsign: 'WA4USN', frequency: 146.790, offset: -0.6, tone: '123.0', mode: 'FM / Linked', city: 'Charleston, SC', lat: 32.7765, lng: -79.9311 },
@@ -564,24 +565,6 @@
     ];
     let repeaterData = [], repeatersLoaded = false, leafletMap = null, leafletLayer = null;
     function bandHex(freqMhz) { return (freqMhz >= 144 && freqMhz <= 148) ? '#22d3ee' : (freqMhz >= 420 && freqMhz <= 450) ? '#fb923c' : '#c084fc'; }
-
-    function showSelectedRepeaterCard(r) {
-      const box = document.getElementById('selectedRepeaterCard');
-      if (!box || !r) return;
-      const offSign = r.offset >= 0 ? '+' : '';
-      box.className = 'dash-card';
-      box.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2"><span class="font-mono font-bold text-cyan-300 text-base">${escapeHtml(r.callsign)}</span><span class="dash-card-tag">${r.frequency} MHz</span></div>
-          <button onclick="window.flyRep(${r.lat},${r.lng},'${escapeHtml(r.callsign)}',${r.frequency},${r.offset},'${escapeHtml(r.tone)}','${escapeHtml(r.mode)}','${escapeHtml(r.city)}')" class="bg-cyan-700 hover:bg-cyan-600 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg">Fly on 3D Globe</button>
-        </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 text-[11px]">
-          <div class="bg-black/40 border border-stone-800 rounded-lg px-2.5 py-1.5"><div class="text-[9px] uppercase text-stone-500">Location</div><div class="text-stone-200 font-medium truncate">${escapeHtml(r.city)}</div></div>
-          <div class="bg-black/40 border border-stone-800 rounded-lg px-2.5 py-1.5"><div class="text-[9px] uppercase text-stone-500">Offset</div><div class="text-stone-200 font-mono">${offSign}${r.offset} MHz</div></div>
-          <div class="bg-black/40 border border-stone-800 rounded-lg px-2.5 py-1.5"><div class="text-[9px] uppercase text-stone-500">Tone / PL</div><div class="text-stone-200 font-mono">${escapeHtml(r.tone)}</div></div>
-          <div class="bg-black/40 border border-stone-800 rounded-lg px-2.5 py-1.5"><div class="text-[9px] uppercase text-stone-500">Mode</div><div class="text-stone-200 font-mono">${escapeHtml(r.mode)}</div></div>
-        </div>`;
-    }
 
     async function ensureRepeatersLoaded(force = false) {
       if (repeatersLoaded && !force) return;
@@ -632,7 +615,18 @@
         leafletLayer.clearLayers();
         matches.slice(0, 2500).forEach(r => {
           const m = L.circleMarker([r.lat, r.lng], { radius: 4.5, color: '#000', weight: 0.7, fillColor: bandHex(r.frequency), fillOpacity: 0.88 });
-          m.on('click', () => showSelectedRepeaterCard(r));
+          const offSign = r.offset >= 0 ? '+' : '';
+          m.bindPopup(`
+            <div style="font-size:11px;line-height:1.45;min-width:170px;color:#f5f5f4;">
+              <div style="font-family:monospace;font-weight:700;color:#22d3ee;font-size:13px;">${escapeHtml(r.callsign)} · ${r.frequency} MHz</div>
+              <div style="color:#d6d3d1;margin:2px 0;">${escapeHtml(r.city)}</div>
+              <div style="font-family:monospace;font-size:10px;color:#a8a29e;">Offset: ${offSign}${r.offset} MHz · Tone: ${escapeHtml(r.tone)}<br/>Mode: ${escapeHtml(r.mode)}</div>
+              <button onclick="window.flyRep(${r.lat},${r.lng},'${escapeHtml(r.callsign)}',${r.frequency},${r.offset},'${escapeHtml(r.tone)}','${escapeHtml(r.mode)}','${escapeHtml(r.city)}')"
+                style="margin-top:6px;width:100%;background:#0e7490;color:#fff;padding:4px 8px;border-radius:5px;font-weight:600;border:none;cursor:pointer;">
+                Fly on 3D Globe
+              </button>
+            </div>
+          `);
           m.addTo(leafletLayer);
         });
       }
@@ -1221,3 +1215,4 @@
   </script>
 </body>
 </html>
+
