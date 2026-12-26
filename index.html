@@ -19,12 +19,8 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     html, body {
-      margin: 0;
-      padding: 0;
-      height: 100%;
-      overflow: hidden;
-      background: #070709;
-      overscroll-behavior: none;
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: #070709; overscroll-behavior: none;
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
     }
     #cesiumContainer { position: fixed; inset: 0; width: 100%; height: 100%; }
@@ -125,12 +121,8 @@
       background-image: linear-gradient(rgba(234,88,12,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(234,88,12,0.05) 1px, transparent 1px);
       background-size: 36px 36px;
     }
-    #wrBoardCanvas {
-      position: relative; width: 2200px; height: 1500px; min-width: 100%; min-height: 100%;
-    }
-    #wrLinksSvg {
-      position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2;
-    }
+    #wrBoardCanvas { position: relative; width: 2200px; height: 1500px; min-width: 100%; min-height: 100%; }
+    #wrLinksSvg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
     #wrBoardViewport.drop-hover { outline: 2px dashed rgba(249,115,22,0.85); outline-offset: -8px; }
 
     /* Free-Form Node Cards & Folders */
@@ -189,7 +181,7 @@
 
     /* Embedded Repeater Leaflet Map */
     #repeaterMap {
-      height: 360px; width: 100%; border-radius: 12px;
+      height: 440px; width: 100%; border-radius: 12px;
       border: 1px solid rgba(34,211,238,0.45); background: #070b12; z-index: 1;
     }
     .leaflet-popup-content-wrapper { background: #0e0a09; color: #f5f5f4; border: 1px solid rgba(34,211,238,0.6); }
@@ -278,7 +270,6 @@
 
   <!-- War Room Multi-Tab Command Dashboard -->
   <div id="atlasDashboard" class="hidden-dash">
-    <!-- Header & Tabs -->
     <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-orange-900/60 bg-[#0c0807]/95 backdrop-blur-md shrink-0">
       <div class="flex items-center gap-2">
         <span class="w-2.5 h-2.5 rounded-full bg-orange-600 shadow-[0_0_10px_rgba(234,88,12,0.9)]"></span>
@@ -314,13 +305,13 @@
       </div>
     </div>
 
-    <!-- TAB: REPEATERS (EMBEDDED USA LEAFLET MAP) -->
+    <!-- TAB: REPEATERS (EMBEDDED USA LEAFLET MAP + SELECTED REPEATER CARD ONLY) -->
     <div id="tab-repeaters" class="wr-panel hidden">
       <div class="max-w-6xl mx-auto space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="text-xs font-bold uppercase tracking-wider text-cyan-300">US Amateur Radio Repeaters — Live USA Map</div>
-            <div class="text-[11px] text-stone-400">Auto-loaded nationwide from HearHam.live (with SC/SCHEART fallback). Tap any dot for details or to fly on the 3D globe.</div>
+            <div class="text-[11px] text-stone-400">Tap any repeater dot on the map to inspect its details below.</div>
           </div>
           <div class="flex items-center gap-2">
             <input id="repeaterSearchInput" type="text" placeholder="Filter callsign / city / freq..." class="bg-[#120e0c] border border-orange-900/60 rounded-lg px-2.5 py-1.5 text-xs text-orange-50 focus:outline-none focus:border-cyan-400" />
@@ -334,7 +325,10 @@
           <span id="repeaterMapCount" class="ml-auto font-mono text-cyan-300">0 shown</span>
         </div>
         <div id="repeaterMap"></div>
-        <div id="repeaterList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs"></div>
+        <!-- ONLY the clicked repeater's details show up here -->
+        <div id="selectedRepeaterCard" class="dash-card text-xs text-stone-400 text-center py-4">
+          Tap any repeater dot on the map above to view its call sign, frequency, offset, tone, and mode.
+        </div>
       </div>
     </div>
 
@@ -516,7 +510,7 @@
       } catch (_) {}
     })();
 
-    // 2. US HAM RADIO REPEATERS (3D Globe + Embedded Leaflet USA Map)
+    // 2. US HAM RADIO REPEATERS (Esri Dark Gray USA Map + CORS-Proxy Fallback + Single Selected Card)
     const FALLBACK_REPEATERS = [
       { callsign: 'N4SER', frequency: 146.730, offset: -0.6, tone: '123.0', mode: 'FM / SCHEART', city: 'White Hall, SC', lat: 32.6815, lng: -80.7082 },
       { callsign: 'WA4USN', frequency: 146.790, offset: -0.6, tone: '123.0', mode: 'FM / Linked', city: 'Charleston, SC', lat: 32.7765, lng: -79.9311 },
@@ -539,25 +533,79 @@
       if (freqMhz >= 420 && freqMhz <= 450) return '#fb923c';
       return '#c084fc';
     }
+
+    function showSelectedRepeaterCard(r) {
+      const box = document.getElementById('selectedRepeaterCard');
+      if (!box || !r) return;
+      const offSign = r.offset >= 0 ? '+' : '';
+      box.className = 'dash-card';
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="font-mono font-bold text-cyan-300 text-base">${escapeHtml(r.callsign)}</span>
+            <span class="dash-card-tag">${r.frequency} MHz</span>
+          </div>
+          <button onclick="window.flyRep(${r.lat},${r.lng},'${escapeHtml(r.callsign)}',${r.frequency},${r.offset},'${escapeHtml(r.tone)}','${escapeHtml(r.mode)}','${escapeHtml(r.city)}')"
+            class="bg-cyan-700 hover:bg-cyan-600 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg">
+            Fly on 3D Globe
+          </button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 text-[11px]">
+          <div class="bg-black/40 border border-stone-800 rounded-lg px-2.5 py-1.5">
+            <div class="text-[9px] uppercase text-stone-500">Location</div>
+            <div class="text-stone-200 font-medium truncate">${escapeHtml(r.city)}</div>
+          </div>
+          <div class="bg-black/40 border border-stone-800 rounded-lg px-2.5 py-1.5">
+            <div class="text-[9px] uppercase text-stone-500">Offset</div>
+            <div class="text-stone-200 font-mono">${offSign}${r.offset} MHz</div>
+          </div>
+          <div class="bg-black/40 border border-stone-800 rounded-lg px-2.5 py-1.5">
+            <div class="text-[9px] uppercase text-stone-500">Tone / PL</div>
+            <div class="text-stone-200 font-mono">${escapeHtml(r.tone)}</div>
+          </div>
+          <div class="bg-black/40 border border-stone-800 rounded-lg px-2.5 py-1.5">
+            <div class="text-[9px] uppercase text-stone-500">Mode</div>
+            <div class="text-stone-200 font-mono">${escapeHtml(r.mode)}</div>
+          </div>
+        </div>`;
+    }
+
     async function ensureRepeatersLoaded(force = false) {
       if (repeatersLoaded && !force) return;
       setStatus('Loading US Ham Repeaters...', 'bg-cyan-400 animate-pulse');
       let parsed = [];
-      try {
-        const res = await fetch('https://hearham.com/api/repeaters/v1');
-        if (res.ok) {
-          const raw = await res.json();
-          const arr = Array.isArray(raw) ? raw : (raw.repeaters || []);
-          parsed = arr
-            .filter(r => r && r.latitude != null && r.longitude != null && Number(r.latitude) > 17 && Number(r.latitude) < 72 && Number(r.longitude) < -64 && Number(r.longitude) > -170)
-            .slice(0, 8000)
-            .map(r => {
-              const f = Number(r.frequency) > 1000 ? Number(r.frequency) / 1e6 : Number(r.frequency || 0);
-              const off = Number(r.offset) > 1000 ? Number(r.offset) / 1e6 : Number(r.offset || 0);
-              return { callsign: String(r.callsign || 'UNK').toUpperCase(), frequency: Number(f.toFixed(4)), offset: Number(off.toFixed(3)), tone: String(r.decode || r.encode || r.tone || 'CSQ'), mode: String(r.modes || r.mode || 'FM'), city: String(r.city || r.location || 'USA'), lat: Number(r.latitude), lng: Number(r.longitude) };
-            });
-        }
-      } catch (_) {}
+      let raw = null;
+      const targetUrl = 'https://hearham.com/api/repeaters/v1';
+      for (const url of [
+        targetUrl,
+        'https://api.allorigins.win/raw?url=' + encodeURIComponent(targetUrl),
+        'https://corsproxy.io/?url=' + encodeURIComponent(targetUrl)
+      ]) {
+        try {
+          const res = await fetch(url);
+          if (res.ok) { raw = await res.json(); break; }
+        } catch (_) {}
+      }
+      if (raw) {
+        const arr = Array.isArray(raw) ? raw : (raw.repeaters || raw.data || []);
+        parsed = arr
+          .filter(r => r && r.latitude != null && r.longitude != null && Number(r.latitude) > 17 && Number(r.latitude) < 72 && Number(r.longitude) < -64 && Number(r.longitude) > -170)
+          .slice(0, 8000)
+          .map(r => {
+            const f = Number(r.frequency) > 1000 ? Number(r.frequency) / 1e6 : Number(r.frequency || 0);
+            const off = Number(r.offset) > 1000 ? Number(r.offset) / 1e6 : Number(r.offset || 0);
+            return {
+              callsign: String(r.callsign || 'UNK').toUpperCase(),
+              frequency: Number(f.toFixed(4)),
+              offset: Number(off.toFixed(3)),
+              tone: String(r.decode || r.encode || r.tone || 'CSQ'),
+              mode: String(r.modes || r.mode || 'FM'),
+              city: String(r.city || r.location || 'USA'),
+              lat: Number(r.latitude),
+              lng: Number(r.longitude)
+            };
+          });
+      }
       repeaterData = parsed.length > 0 ? parsed : FALLBACK_REPEATERS;
       repeaterPoints.removeAll(); repeaterLabelsDS.entities.removeAll();
       repeaterData.forEach((r, idx) => {
@@ -572,13 +620,16 @@
       renderRepeaterTab(document.getElementById('repeaterSearchInput').value);
       setStatus(`Loaded ${repeaterData.length.toLocaleString()} US repeaters`, 'bg-cyan-400');
     }
+
     function initLeafletRepeaterMap() {
       if (leafletMap) { setTimeout(() => leafletMap.invalidateSize(), 80); return; }
       leafletMap = L.map('repeaterMap', { center: [38.5, -96.5], zoom: 4, preferCanvas: true });
+      // Free Esri Dark Gray Canvas (no API key required)
       L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: '&copy; Esri', maxZoom: 16 }).addTo(leafletMap);
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, pane: 'overlayPane' }).addTo(leafletMap);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, pane: 'overlayPane' }).addTo(leafletMap);
       leafletLayer = L.layerGroup().addTo(leafletMap);
     }
+
     function renderRepeaterTab(filterText) {
       initLeafletRepeaterMap();
       const q = String(filterText || '').trim().toLowerCase();
@@ -586,20 +637,14 @@ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_D
       document.getElementById('repeaterMapCount').textContent = `${matches.length.toLocaleString()} shown`;
       if (leafletLayer) {
         leafletLayer.clearLayers();
-        matches.slice(0, 2000).forEach(r => {
+        matches.slice(0, 2500).forEach(r => {
           const m = L.circleMarker([r.lat, r.lng], { radius: 4.5, color: '#000', weight: 0.7, fillColor: bandHex(r.frequency), fillOpacity: 0.88 });
-          m.bindPopup(`<div style="font-size:11px;line-height:1.4"><b>${escapeHtml(r.callsign)}</b> · ${r.frequency} MHz<br/>${escapeHtml(r.city)}<br/>Offset: ${r.offset >= 0 ? '+' : ''}${r.offset} · Tone: ${escapeHtml(r.tone)} · ${escapeHtml(r.mode)}<br/><button onclick="window.flyRep(${r.lat},${r.lng},'${escapeHtml(r.callsign)}',${r.frequency},${r.offset},'${escapeHtml(r.tone)}','${escapeHtml(r.mode)}','${escapeHtml(r.city)}')" style="margin-top:5px;background:#0e7490;color:#fff;padding:3px 8px;border-radius:4px;font-weight:600">Fly on 3D Globe</button></div>`);
+          m.on('click', () => showSelectedRepeaterCard(r));
           m.addTo(leafletLayer);
         });
       }
-      const box = document.getElementById('repeaterList');
-      box.innerHTML = matches.slice(0, 48).map(r => `
-        <div class="dash-card cursor-pointer rep-item" onclick="window.flyRep(${r.lat},${r.lng},'${escapeHtml(r.callsign)}',${r.frequency},${r.offset},'${escapeHtml(r.tone)}','${escapeHtml(r.mode)}','${escapeHtml(r.city)}')">
-          <div class="flex items-center justify-between"><span class="font-mono font-bold text-cyan-300 text-sm">${escapeHtml(r.callsign)}</span><span class="dash-card-tag">${r.frequency} MHz</span></div>
-          <div class="text-[11px] text-stone-300 mt-1">${escapeHtml(r.city)}</div>
-          <div class="text-[10px] font-mono text-stone-400 mt-1">Offset: ${r.offset >= 0 ? '+' : ''}${r.offset} · Tone: ${escapeHtml(r.tone)} · ${escapeHtml(r.mode)}</div>
-        </div>`).join('');
     }
+
     window.flyRep = (lat, lng, call, freq, off, tone, mode, city) => {
       setDashboardOpen(false);
       showPlaceOnGlobe(`${call} Repeater`, lat, lng, `Channel: ${freq} MHz\nOffset: ${off >= 0 ? '+' : ''}${off} MHz\nTone: ${tone}\nMode: ${mode}\nLocation: ${city}`, 90000);
@@ -618,7 +663,6 @@ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_D
       const prefs = getTickerPrefs(), track = document.getElementById('atlasTickerTrack');
       if (!prefs.enabled || !track) return;
       const items = [];
-      // Sports: Live score / Start time / Final
       if (prefs.showSports) {
         for (const lg of [
           { tag: 'NFL', url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard' },
@@ -643,7 +687,6 @@ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_D
           } catch (_) {}
         }
       }
-      // Markets: ONLY SPCX, TSLA, BTC, DOGE
       if (prefs.showStocks) {
         const fhKey = localStorage.getItem('finnhub_api_key') || '';
         for (const sym of ['SPCX', 'TSLA']) {
@@ -671,7 +714,6 @@ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_D
           }
         } catch (_) {}
       }
-      // News
       if (prefs.showNews) {
         try {
           const res = await fetch('https://api.rss2json.com/v1/api.json?rss_url=https://feeds.npr.org/1001/rss.xml');
@@ -905,7 +947,6 @@ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_D
     ['pointerup','pointermove','pointercancel'].forEach(ev => boardViewport.addEventListener(ev, () => clearTimeout(lpTimer)));
     boardViewport.addEventListener('contextmenu', (e) => { if (!e.target.closest('.wr-node')) { e.preventDefault(); openCanvasMenu(e.clientX, e.clientY); } });
 
-    // Image compression helper + Drag/Drop & Clipboard Paste
     function compressImageFile(file) {
       return new Promise((resolve) => {
         const reader = new FileReader();
@@ -947,7 +988,7 @@ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_D
     document.getElementById('addFolderBtn').addEventListener('click', () => { const n = prompt('Folder name:', 'New Folder'); if (n !== null) createBoardItem({ type: 'folder', title: n || 'Folder' }); });
     document.getElementById('dashClearBtn').addEventListener('click', () => { if (confirm('Clear all War Room items and links?')) { boardState = { items: [], links: [] }; saveBoard(); renderBoard(); } });
 
-    // 5. SCIENTIFIC PAPER SEARCH (arXiv + OpenAlex + PDF.js Page 1 Thumbnail) + jsPDF BRIEF
+    // 5. SCIENTIFIC PAPER SEARCH + jsPDF BRIEF
     async function findScientificPaper(query) {
       let paper = null;
       try {
@@ -957,12 +998,7 @@ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_D
           const entry = xml.querySelector('entry');
           if (entry) {
             const id = (entry.querySelector('id')?.textContent || '').trim();
-            paper = {
-              title: (entry.querySelector('title')?.textContent || '').replace(/\s+/g, ' ').trim(),
-              summary: (entry.querySelector('summary')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 320),
-              url: id,
-              pdfUrl: id.replace('/abs/', '/pdf/') + '.pdf'
-            };
+            paper = { title: (entry.querySelector('title')?.textContent || '').replace(/\s+/g, ' ').trim(), summary: (entry.querySelector('summary')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 320), url: id, pdfUrl: id.replace('/abs/', '/pdf/') + '.pdf' };
           }
         }
       } catch (_) {}
