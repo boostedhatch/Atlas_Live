@@ -1,5 +1,3 @@
-Here is the complete, updated index.html for Atlas Live v35 with the lower repeater card removed, inline dark-mode Leaflet pop-ups directly next to each repeater pin, the taller #repeaterMap, the top-left drawing toolbar (Pointer / Draw / Erase / Clear Ink), the create_table_card voice tool, the voice resize fix, and Google Calendar OAuth all included.
-Paste this straight into index.html in boostedhatch/Atlas_Live, commit, wait ~60 seconds, and clear site data in Chrome so sw.js loads the fresh build.
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -168,6 +166,14 @@ Paste this straight into index.html in boostedhatch/Atlas_Live, commit, wait ~60
       box-shadow: 0 0 0 2px rgba(34,211,238,0.8), 0 0 24px rgba(34,211,238,0.5) !important;
       transform: scale(1.03);
     }
+    .wr-node.wr-text-node {
+      background: transparent; border: 1px dashed transparent;
+      box-shadow: none; padding: 4px 6px; min-width: 60px; min-height: 28px;
+    }
+    .wr-node.wr-text-node:hover, .wr-node.wr-text-node.selected-node {
+      border-color: rgba(251,146,60,0.65); background: rgba(14,10,9,0.55);
+      box-shadow: none;
+    }
     .wr-node.wr-folder {
       background: linear-gradient(145deg, rgba(44,24,10,0.95) 0%, rgba(18,12,8,0.97) 100%);
       border: 1.5px solid rgba(245,158,11,0.7);
@@ -318,7 +324,7 @@ Paste this straight into index.html in boostedhatch/Atlas_Live, commit, wait ~60
     <!-- TAB: FREE-FORM BOARD CANVAS -->
     <div id="tab-board" class="flex-1 flex flex-col min-h-0 overflow-hidden relative">
       <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b border-orange-950/80 bg-[#0d0908]/90 shrink-0">
-        <div class="text-[10px] text-stone-400">Use top-left tools to <b>Draw / Erase</b> · Long-press blank space for <b>Add Folder</b> · Tap cards for <b>Link / Resize / Rename</b></div>
+        <div class="text-[10px] text-stone-400">Use top-left tools to <b>Draw / Text / Erase</b> · Long-press blank space for <b>Add Folder</b> · Tap cards for <b>Link / Resize / Rename</b></div>
         <div class="flex items-center gap-1.5 flex-wrap">
           <button id="addNoteBtn" class="text-[10px] text-orange-100 bg-orange-900/40 hover:bg-orange-800/60 px-2.5 py-1 rounded border border-orange-700/60">+ Note</button>
           <button id="addFolderBtn" class="text-[10px] text-amber-200 bg-amber-900/35 hover:bg-amber-800/55 px-2.5 py-1 rounded border border-amber-600/60">+ Folder</button>
@@ -329,10 +335,11 @@ Paste this straight into index.html in boostedhatch/Atlas_Live, commit, wait ~60
         </div>
       </div>
 
-      <!-- Top-Left Tool Strip: Pointer / Draw / Erase / Clear Ink -->
+      <!-- Top-Left Tool Strip: Pointer / Draw / Text / Erase / Clear Ink -->
       <div id="wrToolStrip">
         <button id="toolPointer" class="active-tool" title="Pointer (Select / Move / Link)">↖ Pointer</button>
         <button id="toolDraw" title="Draw Freehand Ink">✎ Draw</button>
+        <button id="toolText" title="Add Text Anywhere on Canvas">T Text</button>
         <button id="toolErase" title="Erase Ink">⌫ Erase</button>
         <button id="toolClearInk" title="Clear All Ink">✕ Clear Ink</button>
       </div>
@@ -709,7 +716,7 @@ Paste this straight into index.html in boostedhatch/Atlas_Live, commit, wait ~60
     }
     saveTickerPrefs(getTickerPrefs()); refreshTickerData(); setInterval(refreshTickerData, 90000);
 
-    // 4. WAR ROOM FREE-FORM CANVAS (Nodes, Tables, Folders, Link/Unlink Lines, Resize, Rename, Long-Press)
+    // 4. WAR ROOM FREE-FORM CANVAS (Nodes, Text, Tables, Folders, Link/Unlink Lines, Resize, Rename, Long-Press)
     const BOARD_KEY = 'atlas_wr_board_v1', INK_KEY = 'atlas_wr_ink_v1';
     function loadBoard() {
       try { const d = JSON.parse(localStorage.getItem(BOARD_KEY) || '{}'); return { items: Array.isArray(d.items) ? d.items : [], links: Array.isArray(d.links) ? d.links : [] }; }
@@ -751,8 +758,8 @@ Paste this straight into index.html in boostedhatch/Atlas_Live, commit, wait ~60
         columns: opts.columns || null, rows: opts.rows || null, sortCol: -1, sortAsc: true,
         x: opts.x != null ? opts.x : 80 + (boardState.items.length * 24) % 300,
         y: opts.y != null ? opts.y : 40 + (boardState.items.length * 24) % 240,
-        w: opts.w || (opts.type === 'folder' ? 190 : opts.type === 'table' ? 420 : 235),
-        h: opts.h || (opts.type === 'folder' ? 105 : opts.type === 'table' ? 240 : 140),
+        w: opts.w || (opts.type === 'text' ? 180 : opts.type === 'folder' ? 190 : opts.type === 'table' ? 420 : 235),
+        h: opts.h || (opts.type === 'text' ? 36 : opts.type === 'folder' ? 105 : opts.type === 'table' ? 240 : 140),
         folderId: opts.folderId || null
       };
       boardState.items.push(item); saveBoard(); renderBoard();
@@ -837,6 +844,13 @@ Paste this straight into index.html in boostedhatch/Atlas_Live, commit, wait ~60
             ${item.img ? `<img src="${item.img}" draggable="false" class="mt-1.5 w-full object-contain rounded border border-orange-950" style="max-height:calc(100% - 52px)" />` : ''}
             ${item.url ? `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-orange-400 underline block mt-1 truncate">Open Link &nearr;</a>` : ''}`;
         }
+        if (item.type === 'text') {
+          return `<div class="wr-node wr-text-node ${isSel ? 'selected-node' : ''} ${isRes ? 'resizing-mode' : ''}"
+            data-id="${item.id}" style="left:${item.x}px; top:${item.y}px; width:${item.w}px; height:auto;">
+            <div class="text-sm font-semibold text-orange-100 whitespace-pre-wrap leading-snug" style="text-shadow:0 1px 4px rgba(0,0,0,0.9);">${escapeHtml(item.title)}</div>
+            <div class="wr-resize-handle" data-resize="${item.id}"></div>
+          </div>`;
+        }
         return `<div class="wr-node ${item.type === 'folder' ? 'wr-folder' : ''} ${isSel ? 'selected-node' : ''} ${isRes ? 'resizing-mode' : ''}"
           data-id="${item.id}" style="left:${item.x}px; top:${item.y}px; width:${item.w}px; height:${item.h}px;">
           <div class="flex items-center justify-between gap-1 mb-1 shrink-0"><span class="dash-card-tag">${item.type === 'folder' ? `FOLDER · ${count}` : escapeHtml(item.type)}</span></div>
@@ -894,7 +908,7 @@ Paste this straight into index.html in boostedhatch/Atlas_Live, commit, wait ~60
     }
     renderBoard();
 
-    // Top-Left Tool Strip: Pointer / Draw / Erase / Clear Ink
+    // Top-Left Tool Strip: Pointer / Draw / Text / Erase / Clear Ink
     const inkCanvas = document.getElementById('wrInkCanvas'), inkCtx = inkCanvas.getContext('2d');
     let wrTool = 'pointer', isDrawingInk = false, lastInkPt = null;
     try {
@@ -905,11 +919,14 @@ Paste this straight into index.html in boostedhatch/Atlas_Live, commit, wait ~60
       wrTool = mode;
       document.getElementById('toolPointer').classList.toggle('active-tool', mode === 'pointer');
       document.getElementById('toolDraw').classList.toggle('active-tool', mode === 'draw');
+      document.getElementById('toolText').classList.toggle('active-tool', mode === 'text');
       document.getElementById('toolErase').classList.toggle('active-tool', mode === 'erase');
       inkCanvas.classList.toggle('active-ink', mode === 'draw' || mode === 'erase');
+      boardViewport.style.cursor = mode === 'text' ? 'text' : '';
     }
     document.getElementById('toolPointer').onclick = () => setWrTool('pointer');
     document.getElementById('toolDraw').onclick = () => setWrTool('draw');
+    document.getElementById('toolText').onclick = () => { setWrTool('text'); setStatus('Tap anywhere on the board to place text', 'bg-orange-400'); };
     document.getElementById('toolErase').onclick = () => setWrTool('erase');
     document.getElementById('toolClearInk').onclick = () => { inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height); localStorage.removeItem(INK_KEY); setStatus('Ink cleared', 'bg-orange-400'); };
     function inkPos(e) { const r = inkCanvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
@@ -930,22 +947,36 @@ Paste this straight into index.html in boostedhatch/Atlas_Live, commit, wait ~60
       if (isDrawingInk) { isDrawingInk = false; lastInkPt = null; try { localStorage.setItem(INK_KEY, inkCanvas.toDataURL('image/png')); } catch (_) {} }
     });
 
-    // Long-press on empty War Room space -> Add Folder / Note / Image
+    // Long-press on empty War Room space -> Add Text / Folder / Note / Image
     const boardViewport = document.getElementById('wrBoardViewport');
     let lpTimer = null;
     function openCanvasMenu(clientX, clientY) {
       hidePopups();
       const rect = document.getElementById('wrBoardCanvas').getBoundingClientRect();
       const cx = Math.max(20, clientX - rect.left), cy = Math.max(20, clientY - rect.top);
-      canvasPopup.innerHTML = `<button id="cpFolder">+ Add Folder</button><button id="cpNote">+ Add Note</button><button id="cpImg">+ Add Image</button>`;
+      canvasPopup.innerHTML = `<button id="cpText">+ Add Text</button><button id="cpFolder">+ Add Folder</button><button id="cpNote">+ Add Note</button><button id="cpImg">+ Add Image</button>`;
       canvasPopup.style.left = `${Math.min(window.innerWidth - 250, Math.max(8, clientX))}px`;
       canvasPopup.style.top = `${Math.min(window.innerHeight - 60, Math.max(40, clientY))}px`;
       canvasPopup.classList.remove('hidden');
+      document.getElementById('cpText').onclick = () => { hidePopups(); const txt = prompt('Enter text:'); if (txt !== null && txt.trim()) createBoardItem({ type: 'text', title: txt.trim(), x: cx, y: cy }); };
       document.getElementById('cpFolder').onclick = () => { hidePopups(); const n = prompt('Folder name:', 'New Folder'); createBoardItem({ type: 'folder', title: n || 'Folder', x: cx, y: cy }); };
       document.getElementById('cpNote').onclick = () => { hidePopups(); const t = prompt('Note title:', 'Intel Note'); if (t !== null) { const s = prompt('Details:', ''); createBoardItem({ type: 'note', title: t || 'Note', summary: s || '', x: cx, y: cy }); } };
       document.getElementById('cpImg').onclick = () => { hidePopups(); document.getElementById('addImageInput').click(); };
     }
     boardViewport.addEventListener('pointerdown', (e) => {
+      if (wrTool === 'text') {
+        if (e.target.closest('#wrToolStrip')) return;
+        e.preventDefault();
+        const rect = document.getElementById('wrBoardCanvas').getBoundingClientRect();
+        const cx = Math.max(10, e.clientX - rect.left);
+        const cy = Math.max(10, e.clientY - rect.top);
+        const txt = prompt('Enter text:');
+        if (txt !== null && txt.trim()) {
+          createBoardItem({ type: 'text', title: txt.trim(), x: cx, y: cy });
+        }
+        setWrTool('pointer');
+        return;
+      }
       if (wrTool !== 'pointer' || e.target.closest('.wr-node')) return;
       hidePopups(); selectedNodeId = null; renderBoard();
       clearTimeout(lpTimer); lpTimer = setTimeout(() => openCanvasMenu(e.clientX, e.clientY), 550);
@@ -1215,4 +1246,3 @@ Paste this straight into index.html in boostedhatch/Atlas_Live, commit, wait ~60
   </script>
 </body>
 </html>
-
