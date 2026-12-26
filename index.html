@@ -575,7 +575,8 @@
     function initLeafletRepeaterMap() {
       if (leafletMap) { setTimeout(() => leafletMap.invalidateSize(), 80); return; }
       leafletMap = L.map('repeaterMap', { center: [38.5, -96.5], zoom: 4, preferCanvas: true });
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; CartoDB', maxZoom: 18 }).addTo(leafletMap);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: '&copy; Esri', maxZoom: 16 }).addTo(leafletMap);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, pane: 'overlayPane' }).addTo(leafletMap);
       leafletLayer = L.layerGroup().addTo(leafletMap);
     }
     function renderRepeaterTab(filterText) {
