@@ -6,1668 +6,1378 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#090808" />
-  <link rel="manifest" href="manifest.json" />
-  <title>Atlas Live v35 — War Room Command Center</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cesium.com/downloads/cesiumjs/releases/1.148.1/Build/Cesium/Cesium.js"></script>
-  <link href="https://cesium.com/downloads/cesiumjs/releases/1.148.1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <meta name="theme-color" content="#0b0e11" />
+  <title>Atlas // Command Center</title>
+
+  <!-- Leaflet (cdnjs) for Real Esri Dark Gray US Map -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+  <!-- Three.js r128 + OrbitControls + STLExporter (Scoped to 3D Mesh Tab) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/STLExporter.js"></script>
+
   <style>
+    :root {
+      --bg-app: #0b0e11;
+      --bg-panel: #11161c;
+      --bg-elevated: #171d24;
+      --border: #252f3a;
+      --text-main: #e6edf3;
+      --text-muted: #8b949e;
+      --accent-orange: #f97316;
+      --accent-orange-dim: rgba(249, 115, 22, 0.16);
+      --vhf-blue: #38bdf8;
+      --uhf-orange: #fb923c;
+      --other-purple: #c084fc;
+      /* Scoped strictly to 3D Mesh & Comms green monospace notes */
+      --forge-green: #10b981;
+      --forge-green-bright: #34d399;
+      --forge-green-dim: rgba(16, 185, 129, 0.16);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
-      margin: 0; padding: 0; height: 100%; overflow: hidden;
-      background: #070709; overscroll-behavior: none;
-      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
-    }
-    #cesiumContainer { position: fixed; inset: 0; width: 100%; height: 100%; }
-    .cesium-viewer-bottom { left: 8px !important; bottom: 26px !important; opacity: 0.65; font-size: 9px !important; }
-
-    /* Top Scrolling Ticker */
-    #atlasTicker {
-      position: fixed; top: 0; left: 0; right: 0; height: 28px; z-index: 45;
-      background: rgba(9, 9, 12, 0.96);
-      border-bottom: 1px solid rgba(234, 88, 12, 0.48);
-      backdrop-filter: blur(8px);
-      overflow: hidden; display: flex; align-items: center;
-      font-size: 11px; color: #f1f5f9; letter-spacing: 0.02em;
-    }
-    #atlasTicker.hidden-ticker { display: none; }
-    #atlasTickerBadge {
-      background: linear-gradient(90deg, #7c2d12, #9a3412);
-      color: #ffedd5; font-weight: 700; font-size: 9px; text-transform: uppercase; letter-spacing: 0.09em;
-      padding: 0 9px; height: 100%; display: flex; align-items: center; flex-shrink: 0; z-index: 2;
-      border-right: 1px solid rgba(251, 146, 60, 0.5);
-    }
-    #atlasTickerViewport { flex: 1; overflow: hidden; white-space: nowrap; position: relative; }
-    #atlasTickerTrack { display: inline-block; padding-left: 100%; animation: atlasTickerScroll 52s linear infinite; }
-    #atlasTickerViewport:hover #atlasTickerTrack { animation-play-state: paused; }
-    @keyframes atlasTickerScroll { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
-    .ticker-sep { color: #fb923c; margin: 0 12px; opacity: 0.75; }
-    .ticker-tag { color: #fdba74; font-weight: 700; margin-right: 5px; font-size: 10px; }
-
-    /* Bottom Telemetry Bar */
-    #telemetryBar {
-      position: fixed; bottom: 0; left: 0; right: 0; height: 22px; z-index: 44;
-      background: rgba(8, 8, 10, 0.94); border-top: 1px solid rgba(234, 88, 12, 0.35);
-      display: flex; align-items: center; justify-content: space-between; padding: 0 10px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; color: #a8a29e;
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      background: var(--bg-app); color: var(--text-main);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
     }
 
-    /* Orbital Astrolabe Avatar (fixed resize scale) */
-    #atlasAvatar {
-      position: fixed; width: 90px; height: 90px; z-index: 38; pointer-events: auto; cursor: pointer;
-      transition: left 0.6s cubic-bezier(0.22,1,0.36,1), top 0.6s cubic-bezier(0.22,1,0.36,1), transform 0.35s ease, opacity 0.45s ease;
-      transform-origin: center center;
-      opacity: 0.88; filter: drop-shadow(0 0 24px rgba(99,102,241,0.85)) drop-shadow(0 0 14px rgba(34,211,238,0.75));
-      user-select: none; -webkit-tap-highlight-color: transparent; --atlas-scale: 1;
-    }
-    #atlasAvatar.pos-home { left: -120px; top: 50%; transform: translate(0,-50%) scale(0.15); opacity: 0; pointer-events: none; }
-    #atlasAvatar.pos-left { left: 20px; top: 50%; transform: translate(0,-50%) scale(var(--atlas-scale,1)); opacity: 1; }
-    #atlasAvatar.pos-right { left: calc(100vw - 112px); top: 50%; transform: translate(0,-50%) scale(var(--atlas-scale,1)); opacity: 1; }
-    #atlasAvatar.pos-top-left { left: 18px; top: 108px; transform: translate(0,0) scale(var(--atlas-scale,1)); opacity: 1; }
-    #atlasAvatar.pos-top-right { left: calc(100vw - 110px); top: 108px; transform: translate(0,0) scale(var(--atlas-scale,1)); opacity: 1; }
-    #atlasAvatar.pos-bottom-left { left: 18px; top: calc(100vh - 196px); transform: translate(0,0) scale(var(--atlas-scale,1)); opacity: 1; }
-    #atlasAvatar.pos-bottom-right { left: calc(100vw - 110px); top: calc(100vh - 196px); transform: translate(0,0) scale(var(--atlas-scale,1)); opacity: 1; }
-    #atlasAvatar.pos-center { left: 50%; top: 50%; transform: translate(-50%,-50%) scale(var(--atlas-scale,1)); opacity: 1; }
-    .astro-float { animation: astroFloat 5.2s ease-in-out infinite; }
-    @keyframes astroFloat { 0%,100%{transform:translateY(0) rotate(-2deg)} 50%{transform:translateY(-6px) rotate(2deg)} }
-    .astro-ring-1 { transform-origin: 50px 50px; animation: spinSlow 14s linear infinite; }
-    .astro-ring-2 { transform-origin: 50px 50px; animation: spinSlowRev 11s linear infinite; }
-    .astro-ring-3 { transform-origin: 50px 50px; animation: spinSlow 18s linear infinite; }
-    .astro-core { transform-origin: 50px 50px; animation: coreBreathe 3.2s ease-in-out infinite; }
-    @keyframes spinSlow { from{transform:rotate(0)} to{transform:rotate(360deg)} }
-    @keyframes spinSlowRev { from{transform:rotate(360deg)} to{transform:rotate(0)} }
-    @keyframes coreBreathe { 0%,100%{transform:scale(.95);opacity:.92} 50%{transform:scale(1.06);opacity:1} }
-    #atlasAvatar.live-active { filter: drop-shadow(0 0 30px rgba(56,189,248,0.95)) drop-shadow(0 0 18px rgba(168,85,247,0.85)); }
-    #atlasHomeDock {
-      position: fixed; left: 0; top: 50%; transform: translateY(-50%); z-index: 34;
-      width: 10px; height: 44px; border-radius: 0 10px 10px 0;
-      background: linear-gradient(180deg, rgba(249,115,22,0.85), rgba(167,139,250,0.85));
-      cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
-    }
-    #atlasHomeDock.visible { opacity: 0.8; pointer-events: auto; }
+    /* App Shell */
+    #app { display: flex; flex-direction: column; height: 100vh; width: 100vw; }
 
-    /* War Room Multi-Tab Command Dashboard */
-    #atlasDashboard {
-      position: fixed; top: 28px; left: 0; right: 0; bottom: 22px; z-index: 33;
-      display: flex; flex-direction: column;
-      background-color: #090809;
-      background-image:
-        radial-gradient(rgba(234,88,12,0.09) 1px, transparent 0),
-        radial-gradient(rgba(255,255,255,0.025) 1px, transparent 0),
-        linear-gradient(160deg, #160e0a 0%, #090809 55%, #110a08 100%);
-      background-size: 24px 24px, 14px 14px, 100% 100%;
-      transform: translateX(0%); opacity: 1;
-      transition: transform 0.35s cubic-bezier(0.22,1,0.36,1), opacity 0.25s ease;
+    /* Top Header (Standard Atlas Command Center - NO 3D references here) */
+    #top-header {
+      height: 52px; min-height: 52px;
+      background: #0d1117;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 12px; gap: 10px; z-index: 100;
     }
-    #atlasDashboard.hidden-dash { transform: translateX(100%); opacity: 0.92; pointer-events: none; }
-    .wr-tab {
-      font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
-      padding: 6px 11px; border-radius: 6px; color: #a8a29e; border: 1px solid transparent; cursor: pointer;
+    .brand {
+      display: flex; align-items: center; gap: 8px;
+      font-weight: 800; font-size: 13px; letter-spacing: 0.08em;
+      white-space: nowrap;
     }
-    .wr-tab:hover { color: #fed7aa; background: rgba(154,52,18,0.18); }
-    .wr-tab.active {
-      color: #fff7ed; background: rgba(154,52,18,0.38); border-color: rgba(249,115,22,0.65);
-      box-shadow: inset 0 0 12px rgba(234,88,12,0.25);
+    .brand-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--accent-orange);
+      box-shadow: 0 0 8px var(--accent-orange);
     }
-    .wr-panel { flex: 1; overflow-y: auto; padding: 12px 16px 80px; width: 100%; }
-
-    /* Inline Board Tabs */
-    #wrBoardTabsWrap {
+    .nav-tabs {
       display: flex; align-items: center; gap: 6px;
-      margin-left: 14px; padding-left: 14px;
-      border-left: 1px solid rgba(234, 88, 12, 0.28);
-      overflow-x: auto; max-width: 58vw;
-      scrollbar-width: none;
+      overflow-x: auto; scrollbar-width: none;
     }
-    #wrBoardTabsWrap::-webkit-scrollbar { display: none; }
-    .wr-board-tab {
-      display: inline-flex; align-items: center; gap: 6px;
-      font-size: 10px; font-weight: 600; color: #d6d3d1;
-      background: rgba(20, 14, 12, 0.9);
-      border: 1px solid rgba(120, 113, 108, 0.45);
-      border-radius: 6px; padding: 4px 8px;
-      cursor: pointer; white-space: nowrap; flex-shrink: 0;
-      user-select: none; -webkit-user-select: none;
-      transition: all 0.15s ease;
+    .nav-tabs::-webkit-scrollbar { display: none; }
+    .nav-tab {
+      background: transparent; color: var(--text-muted);
+      border: 1px solid transparent;
+      border-radius: 6px; padding: 6px 12px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+      cursor: pointer; white-space: nowrap; transition: 0.15s ease;
     }
-    .wr-board-tab:hover { border-color: rgba(251, 146, 60, 0.65); color: #ffedd5; }
-    .wr-board-tab.active {
-      background: rgba(154, 52, 18, 0.38);
-      border-color: rgba(249, 115, 22, 0.85);
-      color: #fff7ed;
-      box-shadow: 0 0 10px rgba(234, 88, 12, 0.25);
+    .nav-tab:hover { color: var(--text-main); background: var(--bg-elevated); }
+    .nav-tab.active {
+      color: #fff; background: var(--accent-orange-dim);
+      border-color: var(--accent-orange);
     }
-    .wr-board-tab-close {
-      font-size: 12px; line-height: 1; color: #a8a29e;
-      padding: 0 2px; border-radius: 3px;
+    .sys-status {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
+      color: var(--accent-orange); border: 1px solid rgba(249, 115, 22, 0.35);
+      background: rgba(249, 115, 22, 0.08);
+      padding: 4px 8px; border-radius: 999px; white-space: nowrap;
     }
-    .wr-board-tab-close:hover { color: #fecaca; background: rgba(220, 38, 38, 0.35); }
-    .wr-board-add-btn {
-      display: inline-flex; align-items: center; justify-content: center;
-      width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
-      font-size: 15px; font-weight: 700; line-height: 1;
-      color: #a7f3d0; background: rgba(6, 78, 59, 0.45);
-      border: 1px solid rgba(16, 185, 129, 0.55); cursor: pointer;
-    }
-    .wr-board-add-btn:hover { background: rgba(6, 95, 70, 0.7); color: #ecfdf5; }
 
-    /* Free-Form Infinite Canvas + Midpoint Pinch-to-Zoom + Always-Connected Links */
-    #wrBoardViewport {
-      position: relative; flex: 1; overflow: hidden; touch-action: none;
-      background-image: linear-gradient(rgba(234,88,12,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(234,88,12,0.05) 1px, transparent 1px);
-      background-size: 36px 36px;
+    /* Views Container */
+    #views { flex: 1; position: relative; overflow: hidden; }
+    .view-panel {
+      display: none; height: 100%; width: 100%;
+      overflow-y: auto; background: var(--bg-app);
     }
-    #wrBoardCanvas {
-      position: absolute; top: 0; left: 0; width: 2200px; height: 1500px;
-      transform-origin: 0 0; will-change: transform; overflow: visible;
-    }
-    #wrLinksSvg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
-    #wrInkCanvas { position: absolute; inset: 0; width: 2200px; height: 1500px; z-index: 15; pointer-events: none; touch-action: none; }
-    #wrInkCanvas.active-ink { pointer-events: auto; cursor: crosshair; }
-    #wrBoardViewport.drop-hover { outline: 2px dashed rgba(249,115,22,0.85); outline-offset: -8px; }
+    .view-panel.active { display: flex; flex-direction: column; }
 
-    #wrToolStrip {
-      position: fixed; top: 112px; left: 12px; z-index: 42;
+    /* ================= GLOBE & INTEL ================= */
+    .placeholder-wrap {
+      padding: 20px; max-width: 960px; margin: 0 auto; width: 100%;
+    }
+    .card {
+      background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 16px; margin-bottom: 14px;
+    }
+    .card h2 {
+      margin: 0 0 8px 0; font-size: 14px; letter-spacing: 0.06em;
+      color: var(--accent-orange); text-transform: uppercase;
+    }
+    .card p { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+
+    /* ================= 3D MESH (FORGE) ================= */
+    #view-3dmesh {
+      overflow-y: auto;
+      background: #0a0f0d;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    #forge-stage {
+      position: relative;
+      width: 100%; height: 64vh; min-height: 390px;
+      background: radial-gradient(circle at center, #111b17 0%, #070b09 100%);
+      border-bottom: 1px solid rgba(16, 185, 129, 0.25);
+      overflow: hidden;
+      touch-action: none;
+    }
+    #forge-canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+
+    /* Collapsible Left Toolbar */
+    #forge-toolbar {
+      position: absolute; top: 10px; left: 10px; bottom: 10px;
+      width: 66px; z-index: 25;
+      background: rgba(11, 18, 15, 0.92);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 10px;
+      display: flex; flex-direction: column; align-items: center;
+      padding: 8px 4px; gap: 6px;
+      transition: transform 0.22s ease;
+      backdrop-filter: blur(8px);
+    }
+    #forge-stage.minimized #forge-toolbar {
+      transform: translateX(calc(-100% - 14px));
+    }
+    .tb-btn {
+      width: 56px; padding: 7px 2px;
+      background: #111c17; color: #a7f3d0;
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      border-radius: 7px; font-size: 9px; font-weight: 700;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      cursor: pointer; user-select: none; letter-spacing: 0.04em;
+    }
+    .tb-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; }
+    .tb-btn.active {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: var(--forge-green-bright);
+      color: #fff;
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.25);
+    }
+    .tb-spacer { flex: 1; }
+    #tb-toggle-arrow {
+      position: absolute; top: 50%; left: 76px;
+      transform: translateY(-50%);
+      z-index: 30;
+      width: 24px; height: 48px;
+      background: rgba(11, 18, 15, 0.94);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      border-left: none;
+      border-radius: 0 8px 8px 0;
+      color: var(--forge-green-bright);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 14px; font-weight: 900;
+      transition: left 0.22s ease;
+      user-select: none;
+    }
+    #forge-stage.minimized #tb-toggle-arrow { left: 0; border-left: 1px solid rgba(16, 185, 129, 0.45); }
+
+    /* HUD elements hidden on full-viewport minimize */
+    .forge-hud-item { transition: opacity 0.18s ease, visibility 0.18s ease; }
+    #forge-stage.minimized .forge-hud-item {
+      opacity: 0; visibility: hidden; pointer-events: none;
+    }
+
+    /* Top-Left Custom Project Dropdown */
+    #project-hud {
+      position: absolute; top: 10px; left: 96px; z-index: 22;
       display: flex; flex-direction: column; gap: 6px;
-      background: rgba(14, 10, 9, 0.94); border: 1px solid rgba(234, 88, 12, 0.55);
-      border-radius: 10px; padding: 6px; backdrop-filter: blur(8px);
-      box-shadow: 0 8px 24px rgba(0,0,0,0.65);
     }
-    #wrToolStrip button {
-      font-size: 11px; font-weight: 700; padding: 6px 9px; border-radius: 7px;
-      color: #d6d3d1; background: rgba(28, 18, 14, 0.7); border: 1px solid transparent;
-      cursor: pointer; display: flex; align-items: center; gap: 5px;
+    #project-dropdown-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      min-width: 220px; max-width: 290px;
+      background: rgba(11, 18, 15, 0.92);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      border-radius: 8px; padding: 7px 10px;
+      color: #ecfdf5; font-size: 12px; font-weight: 700;
+      cursor: pointer; user-select: none;
     }
-    #wrToolStrip button:hover { color: #ffedd5; background: rgba(154,52,18,0.28); }
-    #wrToolStrip button.active-tool {
-      color: #fff7ed; background: rgba(234, 88, 12, 0.45); border-color: rgba(251, 146, 60, 0.85);
-      box-shadow: 0 0 10px rgba(234,88,12,0.35);
+    #project-dropdown-btn:active { border-color: var(--forge-green-bright); }
+    #project-dropdown-menu {
+      display: none; flex-direction: column;
+      background: rgba(11, 18, 15, 0.98);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      border-radius: 8px; overflow: hidden;
+      min-width: 220px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+    }
+    #project-dropdown-menu.open { display: flex; }
+    .proj-menu-item {
+      padding: 9px 12px; font-size: 12px; color: #d1fae5;
+      background: transparent; border: none; text-align: left;
+      cursor: pointer; border-bottom: 1px solid rgba(16, 185, 129, 0.12);
+    }
+    .proj-menu-item:hover, .proj-menu-item.active {
+      background: rgba(16, 185, 129, 0.18); color: #fff;
+    }
+    .proj-menu-item.rename-action {
+      color: var(--accent-orange); font-weight: 700;
+      border-bottom: none;
+    }
+    #bounds-readout {
+      font-size: 10px; color: #6ee7b7;
+      background: rgba(11, 18, 15, 0.85);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      padding: 4px 8px; border-radius: 6px; width: fit-content;
     }
 
-    /* Free-Form Node Cards, Folders & Table Cards */
-    .wr-node {
-      position: absolute; z-index: 5; min-width: 160px; min-height: 82px;
-      background: linear-gradient(145deg, rgba(26,15,10,0.95) 0%, rgba(13,10,10,0.97) 100%);
-      border: 1px solid rgba(234,88,12,0.45);
-      box-shadow: 0 6px 20px rgba(0,0,0,0.55), inset 0 0 18px rgba(194,65,12,0.08);
-      border-radius: 10px; padding: 10px; color: #f5f5f4;
-      user-select: none; touch-action: none; transition: border-color 0.15s ease, box-shadow 0.15s ease;
-      display: flex; flex-direction: column;
+    /* Top-Right Axis Lock HUD */
+    #axis-hud {
+      position: absolute; top: 10px; right: 10px; z-index: 22;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
     }
-    .wr-node:hover { border-color: rgba(251,146,60,0.8); }
-    .wr-node.selected-node {
-      border-color: #fb923c !important;
-      box-shadow: 0 0 0 2px rgba(249,115,22,0.65), 0 0 24px rgba(234,88,12,0.45) !important;
+    .axis-row {
+      display: flex; align-items: center; gap: 4px;
+      background: rgba(11, 18, 15, 0.9);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 4px; border-radius: 8px;
     }
-    .wr-node.folder-drop-target {
-      border-color: #22d3ee !important;
-      box-shadow: 0 0 0 2px rgba(34,211,238,0.8), 0 0 24px rgba(34,211,238,0.5) !important;
-      transform: scale(1.03);
+    .axis-label { font-size: 10px; color: #6ee7b7; padding: 0 4px; }
+    .axis-btn {
+      width: 28px; height: 28px; border-radius: 5px;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      background: #111c17; color: #a7f3d0;
+      font-weight: 800; font-size: 11px; cursor: pointer;
     }
-    .wr-node.wr-text-node {
-      background: transparent; border: 1px dashed transparent;
-      box-shadow: none; padding: 4px 6px; min-width: 60px; min-height: 28px;
+    .axis-btn.active {
+      background: var(--forge-green); color: #052e16; border-color: var(--forge-green-bright);
     }
-    .wr-node.wr-text-node:hover, .wr-node.wr-text-node.selected-node {
-      border-color: rgba(251,146,60,0.65); background: rgba(14,10,9,0.55);
-      box-shadow: none;
+    #part-status {
+      font-size: 10px; color: #a7f3d0;
+      background: rgba(11, 18, 15, 0.85);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      padding: 4px 8px; border-radius: 6px;
     }
-    .wr-node.wr-folder {
-      background: linear-gradient(145deg, rgba(44,24,10,0.95) 0%, rgba(18,12,8,0.97) 100%);
-      border: 1.5px solid rgba(245,158,11,0.7);
-    }
-    .wr-table-wrap { flex: 1; overflow: auto; margin-top: 6px; border: 1px solid rgba(234,88,12,0.28); border-radius: 6px; }
-    .wr-table { width: 100%; border-collapse: collapse; font-size: 10px; text-align: left; }
-    .wr-table th {
-      position: sticky; top: 0; background: rgba(67, 20, 7, 0.96); color: #fdba74;
-      padding: 4px 6px; border-bottom: 1px solid rgba(234,88,12,0.5);
-      cursor: pointer; white-space: nowrap; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
-    }
-    .wr-table th:hover { background: rgba(154, 52, 18, 0.96); }
-    .wr-table td { padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,0.06); color: #e7e5e4; white-space: nowrap; }
-    .wr-table tr:nth-child(even) td { background: rgba(255,255,255,0.025); }
 
-    .wr-resize-handle {
-      display: none; position: absolute; right: 2px; bottom: 2px; width: 20px; height: 20px;
-      cursor: nwse-resize; z-index: 10; border-right: 3px solid #fb923c; border-bottom: 3px solid #fb923c;
-      border-radius: 0 0 6px 0;
+    /* Bottom-Left Camera Controls */
+    #cam-hud {
+      position: absolute; bottom: 10px; left: 96px; z-index: 22;
+      display: flex; gap: 6px; flex-wrap: wrap;
     }
-    .wr-node.resizing-mode .wr-resize-handle { display: block; }
-    .dash-card {
-      background: linear-gradient(145deg, rgba(26,15,10,0.94) 0%, rgba(13,10,10,0.96) 100%);
-      border: 1px solid rgba(234,88,12,0.38); border-radius: 10px; padding: 11px 12px;
+    .hud-btn {
+      background: rgba(11, 18, 15, 0.92); color: #d1fae5;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 6px; padding: 6px 10px;
+      font-size: 10px; font-weight: 700; cursor: pointer;
+      letter-spacing: 0.04em;
     }
-    .dash-card-tag {
-      display: inline-block; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
-      color: #fdba74; background: rgba(154,52,18,0.42); border: 1px solid rgba(234,88,12,0.42);
-      padding: 1px 6px; border-radius: 4px;
-    }
-    /* Floating Pop-Up Menus */
-    .wr-popup {
-      position: fixed; z-index: 60;
-      background: rgba(14,10,9,0.97); border: 1px solid rgba(249,115,22,0.75);
-      box-shadow: 0 12px 30px rgba(0,0,0,0.75), 0 0 16px rgba(234,88,12,0.22);
-      border-radius: 10px; padding: 6px; display: flex; flex-wrap: wrap; gap: 4px;
-      backdrop-filter: blur(10px);
-    }
-    .wr-popup button {
-      font-size: 11px; font-weight: 600; padding: 6px 10px; border-radius: 6px;
-      color: #ffedd5; background: rgba(154,52,18,0.28); border: 1px solid rgba(234,88,12,0.38);
-      cursor: pointer; white-space: nowrap;
-    }
-    .wr-popup button:hover { background: rgba(234,88,12,0.45); }
-    .wr-popup button.danger { color: #fecaca; background: rgba(153,27,27,0.35); border-color: rgba(220,38,38,0.5); }
+    .hud-btn:hover { background: rgba(16, 185, 129, 0.2); color: #fff; }
 
-    /* Embedded Repeater Leaflet Map + Dark Pop-Ups */
-    #repeaterMap {
-      height: 68vh; min-height: 440px; width: 100%; border-radius: 12px;
-      border: 1px solid rgba(34,211,238,0.45); background: #070b12; z-index: 1;
+    /* ALWAYS VISIBLE Hold Animate Button (even when minimized) */
+    #hold-animate-btn {
+      position: absolute; bottom: 10px; right: 10px; z-index: 28;
+      background: rgba(16, 185, 129, 0.2);
+      border: 1.5px solid var(--forge-green-bright);
+      color: #ecfdf5; border-radius: 999px;
+      padding: 10px 16px; font-size: 11px; font-weight: 800;
+      letter-spacing: 0.06em; cursor: pointer; user-select: none;
+      touch-action: none;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.25);
     }
-    .leaflet-popup-content-wrapper { background: #0e0a09; color: #f5f5f4; border: 1px solid rgba(34,211,238,0.6); }
-    .leaflet-popup-tip { background: #0e0a09; }
+    #hold-animate-btn.holding {
+      background: var(--forge-green); color: #052e16;
+      transform: scale(0.96);
+    }
+
+    /* Forge Bottom Deck */
+    #forge-deck {
+      padding: 12px; display: grid; gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      background: #0a0f0d;
+    }
+    .forge-card {
+      background: #0e1613; border: 1px solid rgba(16, 185, 129, 0.24);
+      border-radius: 8px; padding: 12px;
+    }
+    .forge-card-title {
+      font-size: 11px; font-weight: 800; color: var(--forge-green-bright);
+      letter-spacing: 0.06em; margin-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .slot-row {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; padding: 5px 0;
+      border-bottom: 1px solid rgba(16, 185, 129, 0.1);
+    }
+    .slot-swatch {
+      display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+      margin-right: 6px; border: 1px solid rgba(255,255,255,0.25);
+    }
+    .check-row {
+      display: flex; justify-content: space-between; font-size: 11px;
+      padding: 4px 0; color: #cbd5e1;
+    }
+    .badge-pass { color: var(--forge-green-bright); font-weight: 800; }
+    .badge-warn { color: #fbbf24; font-weight: 800; }
+    .export-btn {
+      width: 100%; margin-top: 8px; padding: 9px;
+      background: var(--forge-green); color: #052e16;
+      border: none; border-radius: 6px; font-weight: 800;
+      font-size: 11px; letter-spacing: 0.06em; cursor: pointer;
+    }
+
+    /* Rename Modal */
+    #rename-modal {
+      display: none; position: fixed; inset: 0; z-index: 500;
+      background: rgba(0, 0, 0, 0.72);
+      align-items: center; justify-content: center; padding: 16px;
+    }
+    #rename-modal.open { display: flex; }
+    .modal-box {
+      width: 100%; max-width: 360px;
+      background: #11161c; border: 1px solid var(--forge-green);
+      border-radius: 10px; padding: 16px;
+    }
+    .modal-box h3 { margin: 0 0 10px; font-size: 13px; color: var(--forge-green-bright); }
+    .modal-box input {
+      width: 100%; padding: 9px 10px; border-radius: 6px;
+      background: #0b0e11; border: 1px solid var(--border);
+      color: #fff; font-size: 13px; margin-bottom: 12px;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+    /* ================= COMMS (Real Leaflet + Esri Dark Gray US Map) ================= */
+    #view-comms { overflow-y: auto; }
+    .comms-topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 10px 14px;
+      background: var(--bg-panel); border-bottom: 1px solid var(--border);
+    }
+    .comms-title-wrap h2 {
+      margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: #fff;
+    }
+    .comms-title-wrap p { margin: 2px 0 0; font-size: 11px; color: var(--text-muted); }
+    .comms-controls { display: flex; align-items: center; gap: 8px; }
+    .comms-input {
+      background: #0b0e11; border: 1px solid var(--border);
+      color: #fff; padding: 6px 10px; border-radius: 6px;
+      font-size: 12px; width: 210px;
+    }
+    .comms-refresh-btn {
+      background: var(--accent-orange); color: #fff;
+      border: none; border-radius: 6px; padding: 7px 12px;
+      font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .comms-legend {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 7px 14px;
+      background: #0d1117; border-bottom: 1px solid var(--border);
+      font-size: 11px; color: var(--text-muted);
+    }
+    .legend-items { display: flex; gap: 14px; flex-wrap: wrap; }
+    .legend-dot {
+      display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px;
+    }
+    #comms-map {
+      width: 100%; height: 420px; min-height: 360px;
+      background: #0f1318; z-index: 1;
+    }
+    .state-label-icon {
+      background: transparent; border: none; box-shadow: none;
+      color: rgba(203, 213, 225, 0.55); font-size: 9px; font-weight: 700;
+      letter-spacing: 0.05em; text-align: center; pointer-events: none;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+    }
+    .leaflet-popup-content-wrapper {
+      background: #11161c !important; color: #e6edf3 !important;
+      border: 1px solid var(--accent-orange) !important; border-radius: 8px !important;
+    }
+    .leaflet-popup-tip { background: #11161c !important; }
+    .comms-notes-wrap {
+      padding: 12px 14px; background: var(--bg-app); border-top: 1px solid var(--border);
+    }
+    .comms-notes-wrap label {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; font-weight: 700; color: var(--forge-green-bright);
+      letter-spacing: 0.06em; margin-bottom: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    #comms-notes {
+      width: 100%; min-height: 150px;
+      background: #090e0c; color: var(--forge-green-bright);
+      border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 8px;
+      padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px; line-height: 1.5; resize: vertical;
+    }
+
+    /* ================= LOGISTICS (Word-Style Editor + Movable Gallery Images) ================= */
+    .log-toolbar {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      padding: 8px 14px; background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .log-btn {
+      background: var(--bg-elevated); color: var(--text-main);
+      border: 1px solid var(--border); border-radius: 6px;
+      padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .log-btn.accent {
+      background: var(--accent-orange-dim); border-color: var(--accent-orange); color: #fff;
+    }
+    #logistics-canvas-wrap {
+      position: relative; flex: 1; min-height: 520px;
+      background: #0e1318; overflow: auto;
+    }
+    #logistics-editor {
+      min-height: 100%; padding: 20px;
+      outline: none; color: var(--text-main);
+      font-size: 14px; line-height: 1.65;
+    }
+    #logistics-editor:empty::before {
+      content: "Click to type Logistics notes… Long-press anywhere on the canvas to import a picture from your gallery.";
+      color: var(--text-muted);
+    }
+    .log-img-item {
+      position: absolute; cursor: grab; user-select: none;
+      border: 2px solid transparent; border-radius: 6px;
+      touch-action: none; z-index: 10;
+    }
+    .log-img-item.selected {
+      border-color: var(--accent-orange);
+      box-shadow: 0 0 14px rgba(249, 115, 22, 0.35);
+    }
+    .log-img-item img {
+      display: block; width: 100%; height: auto; border-radius: 4px; pointer-events: none;
+    }
+
+    /* Context Menus */
+    .ctx-menu {
+      display: none; position: fixed; z-index: 600;
+      background: #161d25; border: 1px solid var(--accent-orange);
+      border-radius: 8px; padding: 6px; min-width: 185px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.7);
+    }
+    .ctx-menu.open { display: flex; flex-direction: column; gap: 4px; }
+    .ctx-btn {
+      background: transparent; border: none; color: #fff;
+      text-align: left; padding: 8px 10px; border-radius: 5px;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .ctx-btn:hover { background: var(--accent-orange-dim); }
+    .ctx-btn.danger { color: #f87171; }
+    .ctx-slider-row {
+      padding: 6px 10px; display: flex; flex-direction: column; gap: 4px;
+      font-size: 11px; color: var(--text-muted);
+    }
   </style>
 </head>
-<body class="text-slate-100 font-sans antialiased select-none">
-
-  <!-- Top Scrolling Ticker -->
-  <div id="atlasTicker">
-    <div id="atlasTickerBadge">Atlas Live</div>
-    <div id="atlasTickerViewport">
-      <div id="atlasTickerTrack">Loading live sports, markets (SPCX · TSLA · BTC · DOGE), and news...</div>
+<body>
+<div id="app">
+  <!-- Standard Atlas Command Center Header -->
+  <header id="top-header">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>ATLAS COMMAND CENTER</span>
     </div>
-  </div>
+    <nav class="nav-tabs" id="nav-tabs">
+      <button class="nav-tab" data-tab="globe">GLOBE</button>
+      <button class="nav-tab active" data-tab="3dmesh">3D MESH</button>
+      <button class="nav-tab" data-tab="logistics">LOGISTICS</button>
+      <button class="nav-tab" data-tab="comms">COMMS</button>
+      <button class="nav-tab" data-tab="intel">INTEL</button>
+    </nav>
+    <div class="sys-status">ONLINE</div>
+  </header>
 
-  <!-- 3D Globe -->
-  <div id="cesiumContainer"></div>
-
-  <!-- Orbital Astrolabe Avatar -->
-  <div id="atlasHomeDock" title="Wake Atlas"></div>
-  <div id="atlasAvatar" class="pos-right state-idle" title="Atlas — Tap to start/stop voice">
-    <svg viewBox="0 0 100 100" class="w-full h-full overflow-visible astro-float">
-      <defs>
-        <radialGradient id="atlasHalo" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.62" />
-          <stop offset="45%" stop-color="#818cf8" stop-opacity="0.34" />
-          <stop offset="100%" stop-color="#020617" stop-opacity="0" />
-        </radialGradient>
-        <radialGradient id="atlasCoreIdle" cx="35%" cy="32%" r="68%">
-          <stop offset="0%" stop-color="#fef9c3" /><stop offset="28%" stop-color="#67e8f9" stop-opacity="0.78" />
-          <stop offset="62%" stop-color="#6366f1" stop-opacity="0.72" /><stop offset="100%" stop-color="#3b0764" stop-opacity="0.58" />
-        </radialGradient>
-        <linearGradient id="ringCyanGold" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#fde047" /><stop offset="50%" stop-color="#38bdf8" /><stop offset="100%" stop-color="#a855f7" />
-        </linearGradient>
-        <linearGradient id="ringMagentaCyan" x1="0%" y1="100%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#f472b6" /><stop offset="55%" stop-color="#818cf8" /><stop offset="100%" stop-color="#22d3ee" />
-        </linearGradient>
-      </defs>
-      <circle cx="50" cy="50" r="46" fill="url(#atlasHalo)" />
-      <circle cx="50" cy="50" r="44" fill="none" stroke="#c4b5fd" stroke-width="0.9" stroke-opacity="0.55" stroke-dasharray="1.5 5.2" />
-      <g class="astro-ring-1"><ellipse cx="50" cy="50" rx="42" ry="15" transform="rotate(-24 50 50)" fill="none" stroke="url(#ringCyanGold)" stroke-width="1.85" /><circle cx="88" cy="33" r="2.6" fill="#fde047" /></g>
-      <g class="astro-ring-2"><ellipse cx="50" cy="50" rx="39" ry="14" transform="rotate(34 50 50)" fill="none" stroke="url(#ringMagentaCyan)" stroke-width="1.6" /><circle cx="19" cy="28" r="2.2" fill="#f9a8d4" /></g>
-      <g class="astro-ring-3"><ellipse cx="50" cy="50" rx="34" ry="12" transform="rotate(92 50 50)" fill="none" stroke="#fde68a" stroke-width="1.15" stroke-dasharray="6 4" /></g>
-      <circle class="astro-core" cx="50" cy="50" r="16" fill="url(#atlasCoreIdle)" fill-opacity="0.82" />
-      <circle cx="44.5" cy="43.5" r="4.5" fill="#ffffff" fill-opacity="0.62" />
-    </svg>
-  </div>
-
-  <!-- Top HUD Header -->
-  <div class="fixed top-9 left-3 right-3 flex items-center justify-between pointer-events-none z-20 gap-2">
-    <div class="bg-[#0e0a09]/88 backdrop-blur-md border border-orange-900/60 px-3 py-1.5 rounded-xl pointer-events-auto">
-      <div class="text-xs font-bold tracking-wider uppercase flex items-center gap-1.5 text-orange-50">
-        <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-        Atlas v35
-      </div>
-      <div id="status" class="text-[10px] text-stone-400">Tap Key to connect</div>
-    </div>
-    <div class="flex items-center gap-1.5 pointer-events-auto">
-      <button id="dashBtn" class="bg-[#180f0a]/92 backdrop-blur-md border border-orange-600/70 text-orange-200 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold hover:bg-[#24160e] transition flex items-center gap-1">
-        <span>War Room</span>
-        <span id="dashCountBadge" class="hidden bg-orange-700 text-orange-100 text-[9px] px-1.5 rounded-full">0</span>
-      </button>
-      <button id="layersBtn" class="bg-slate-900/85 border border-violet-500/50 text-violet-300 px-2.5 py-1.5 rounded-xl text-[11px] font-medium">Layers</button>
-      <button id="viewBtn" class="bg-slate-900/85 border border-emerald-500/50 text-emerald-300 px-2.5 py-1.5 rounded-xl text-[11px] font-medium">Satellite</button>
-      <button id="keyBtn" class="bg-slate-900/85 border border-slate-700/70 px-2.5 py-1.5 rounded-xl text-[11px] font-medium">Key</button>
-      <button id="resetBtn" class="bg-slate-900/85 border border-slate-700/70 px-2 py-1.5 rounded-xl text-[11px] font-medium">Reset</button>
-    </div>
-  </div>
-
-  <!-- Layer Drawer -->
-  <div id="layersPanel" class="fixed top-24 right-3 w-64 bg-[#0d0a09]/95 backdrop-blur-xl border border-orange-900/60 rounded-2xl p-3 shadow-2xl z-30 hidden space-y-1.5 max-h-[68vh] overflow-y-auto">
-    <div class="text-[10px] font-bold uppercase tracking-widest text-orange-300 px-1">Tactical Layers</div>
-    <label class="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-stone-800/70 cursor-pointer text-xs"><span>US Ham Repeaters</span><input id="toggleRepeaters" type="checkbox" class="accent-cyan-400 w-4 h-4" /></label>
-    <label class="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-stone-800/70 cursor-pointer text-xs"><span>US Roads Overlay</span><input id="toggleUSRoads" type="checkbox" class="accent-orange-400 w-4 h-4" /></label>
-    <label class="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-stone-800/70 cursor-pointer text-xs"><span>Top News/Sports/Markets Ticker</span><input id="toggleTicker" type="checkbox" checked class="accent-orange-500 w-4 h-4" /></label>
-    <label class="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-stone-800/70 cursor-pointer text-xs"><span>Live Earthquakes (USGS)</span><input id="toggleQuakes" type="checkbox" class="accent-rose-500 w-4 h-4" /></label>
-    <label class="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-stone-800/70 cursor-pointer text-xs"><span>Country Borders</span><input id="toggleBorders" type="checkbox" checked class="accent-sky-500 w-4 h-4" /></label>
-    <label class="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-stone-800/70 cursor-pointer text-xs"><span>US State Borders</span><input id="toggleUSStates" type="checkbox" checked class="accent-indigo-400 w-4 h-4" /></label>
-  </div>
-
-  <!-- War Room Multi-Tab Command Dashboard -->
-  <div id="atlasDashboard" class="hidden-dash">
-    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-orange-900/60 bg-[#0c0807]/95 backdrop-blur-md shrink-0">
-      <div class="flex items-center gap-2">
-        <span class="w-2.5 h-2.5 rounded-full bg-orange-600 shadow-[0_0_10px_rgba(234,88,12,0.9)]"></span>
-        <span class="text-xs font-bold tracking-[0.14em] text-orange-50 uppercase">Atlas Command Center</span>
-      </div>
-      <div class="flex items-center gap-1 overflow-x-auto">
-        <button class="wr-tab active" data-tab="board">• Board</button>
-        <button class="wr-tab" data-tab="repeaters">• Repeaters</button>
-        <button class="wr-tab" data-tab="scripts">• Scripts</button>
-        <button class="wr-tab" data-tab="intel">• Intel</button>
-        <button id="dashCloseBtn" class="ml-2 bg-orange-700/85 hover:bg-orange-600 text-orange-50 text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-md border border-orange-500/60">&larr; Globe</button>
-      </div>
-    </div>
-
-    <!-- TAB: FREE-FORM BOARD CANVAS -->
-    <div id="tab-board" class="flex-1 flex flex-col min-h-0 overflow-hidden relative">
-      <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 border-b border-orange-950/80 bg-[#0d0908]/90 shrink-0">
-        <div class="text-[10px] text-stone-400 w-full">Drag blank space to roam · Pinch to zoom · Top-left tools: <b>Draw / Text / Erase</b> · Long-press blank space for <b>Paste / Folder</b> · Long-press tab to <b>Rename</b></div>
-        <div class="flex items-center gap-1.5 flex-wrap w-full">
-          <button id="addNoteBtn" class="text-[10px] text-orange-100 bg-orange-900/40 hover:bg-orange-800/60 px-2.5 py-1 rounded border border-orange-700/60">+ Note</button>
-          <button id="addFolderBtn" class="text-[10px] text-amber-200 bg-amber-900/35 hover:bg-amber-800/55 px-2.5 py-1 rounded border border-amber-600/60">+ Folder</button>
-          <label class="text-[10px] text-cyan-200 bg-cyan-950/40 hover:bg-cyan-900/50 px-2.5 py-1 rounded border border-cyan-700/60 cursor-pointer">+ Image<input id="addImageInput" type="file" accept="image/*" class="hidden" /></label>
-          <button id="dashExportBtn" class="text-[10px] text-stone-200 px-2 py-1 rounded border border-stone-700 hover:bg-stone-800">Export JSON</button>
-          <label class="text-[10px] text-stone-200 px-2 py-1 rounded border border-stone-700 hover:bg-stone-800 cursor-pointer">Import<input id="dashImportInput" type="file" accept="application/json" class="hidden" /></label>
-          <button id="dashClearBtn" class="text-[10px] text-rose-300 px-2 py-1 rounded border border-rose-900/70 hover:bg-rose-950/50">Clear</button>
-          <!-- Inline Board Tabs after Clear -->
-          <div id="wrBoardTabsWrap"></div>
+  <main id="views">
+    <!-- GLOBE TAB -->
+    <section id="view-globe" class="view-panel">
+      <div class="placeholder-wrap">
+        <div class="card">
+          <h2>Global Situational Overview</h2>
+          <p>Standard Atlas command surface. Use the navigation bar above to switch between 3D Mesh, Logistics, Comms, and Intel.</p>
         </div>
-      </div>
-
-      <!-- Top-Left Tool Strip: Pointer / Draw / Text / Erase / Clear Ink -->
-      <div id="wrToolStrip">
-        <button id="toolPointer" class="active-tool" title="Pointer (Select / Move / Link)">↖ Pointer</button>
-        <button id="toolDraw" title="Draw Freehand Ink">✎ Draw</button>
-        <button id="toolText" title="Add Text Anywhere on Canvas">T Text</button>
-        <button id="toolErase" title="Erase Ink">⌫ Erase</button>
-        <button id="toolClearInk" title="Clear All Ink">✕ Clear Ink</button>
-      </div>
-
-      <div id="wrBoardViewport">
-        <div id="wrBoardCanvas">
-          <svg id="wrLinksSvg"></svg>
-          <div id="wrNodesLayer"></div>
-          <canvas id="wrInkCanvas" width="2200" height="1500"></canvas>
-        </div>
-      </div>
-    </div>
-
-    <!-- TAB: REPEATERS (EMBEDDED USA LEAFLET MAP WITH INLINE POP-UPS ONLY) -->
-    <div id="tab-repeaters" class="wr-panel hidden">
-      <div class="max-w-6xl mx-auto space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="text-xs font-bold uppercase tracking-wider text-cyan-300">US Amateur Radio Repeaters — Live USA Map</div>
-            <div class="text-[11px] text-stone-400">Tap any repeater dot to open its details right next to the pin.</div>
+        <div class="grid-2">
+          <div class="card">
+            <h2>Active Corridor</h2>
+            <p>Summerville, SC &harr; Ridgeland, SC monitoring window ready.</p>
           </div>
-          <div class="flex items-center gap-2">
-            <input id="repeaterSearchInput" type="text" placeholder="Filter callsign / city / freq..." class="bg-[#120e0c] border border-orange-900/60 rounded-lg px-2.5 py-1.5 text-xs text-orange-50 focus:outline-none focus:border-cyan-400" />
-            <button id="reloadRepeatersBtn" class="bg-cyan-700/80 hover:bg-cyan-600 text-cyan-50 text-[11px] font-semibold px-3 py-1.5 rounded-lg">Refresh</button>
+          <div class="card">
+            <h2>Data Persistence</h2>
+            <p>Local browser storage active across all notes, images, and saved project states.</p>
           </div>
         </div>
-        <div class="flex items-center gap-4 text-[10px] text-stone-300">
-          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>2m VHF (144–148 MHz)</span>
-          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-orange-400"></span>70cm UHF (420–450 MHz)</span>
-          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-violet-400"></span>Other Bands</span>
-          <span id="repeaterMapCount" class="ml-auto font-mono text-cyan-300">0 shown</span>
+      </div>
+    </section>
+
+    <!-- 3D MESH TAB (Bambu Lab P2S Forge) -->
+    <section id="view-3dmesh" class="view-panel active">
+      <div id="forge-stage">
+        <canvas id="forge-canvas"></canvas>
+
+        <!-- Collapsible Left Toolbar (NO pencil or crosshair) -->
+        <aside id="forge-toolbar">
+          <button class="tb-btn active" id="tb-pointer" title="Pointer / Actuate">
+            <svg viewBox="0 0 24 24"><path d="M4 4l7 16 2.5-6.5L20 11 4 4z"/></svg>
+            POINTER
+          </button>
+          <button class="tb-btn" id="tb-isolate" title="Isolate Exploded Part">
+            <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+            ISOLATE
+          </button>
+          <button class="tb-btn" id="tb-xray" title="See-Through X-Ray">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            X-RAY
+          </button>
+          <div class="tb-spacer"></div>
+          <button class="tb-btn" id="tb-explode" title="Explode to Bed">
+            <svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            EXPLODE
+          </button>
+          <button class="tb-btn" id="tb-assemble" title="Assemble Parts">
+            <svg viewBox="0 0 24 24"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"/></svg>
+            ASSEMBLE
+          </button>
+        </aside>
+        <button id="tb-toggle-arrow" title="Minimize / Expand Viewport">&lt;</button>
+
+        <!-- Custom Project Dropdown (Long-Press ~500ms OR Dropdown Rename Action) -->
+        <div id="project-hud" class="forge-hud-item">
+          <button id="project-dropdown-btn" type="button">
+            <span id="project-name-label">Radio Dock v2.1 (Slider + Dial)</span>
+            <span>&#9662;</span>
+          </button>
+          <div id="project-dropdown-menu">
+            <button class="proj-menu-item active" data-proj="0">Radio Dock v2.1 (Slider + Dial)</button>
+            <button class="proj-menu-item" data-proj="1">Field Case v1.0</button>
+            <button class="proj-menu-item" data-proj="2">Antenna Mount v1.2</button>
+            <button class="proj-menu-item rename-action" id="menu-rename-btn">&#9998; Rename Current Project</button>
+          </div>
+          <div id="bounds-readout">P2S BED: 256&times;256 mm &middot; Z LIMIT: 256 mm &middot; FIT OK</div>
         </div>
-        <div id="repeaterMap"></div>
-      </div>
-    </div>
 
-    <!-- TAB: SCRIPTS -->
-    <div id="tab-scripts" class="wr-panel hidden">
-      <div class="max-w-4xl mx-auto">
-        <div class="text-xs font-bold uppercase tracking-wider text-orange-300 mb-3">One-Tap Globe Scenes &amp; Routines</div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <button class="scene-btn dash-card text-left" data-scene="infrastructure"><span class="dash-card-tag">Scene</span><div class="text-sm font-semibold text-orange-50 mt-1">Infrastructure Mode</div><div class="text-[11px] text-stone-400 mt-0.5">Turns on US Roads + Ham Repeaters on Satellite imagery.</div></button>
-          <button class="scene-btn dash-card text-left" data-scene="world_watch"><span class="dash-card-tag">Scene</span><div class="text-sm font-semibold text-orange-50 mt-1">World Watch Mode</div><div class="text-[11px] text-stone-400 mt-0.5">Night Lights + Live Earthquakes (USGS) + Ticker active.</div></button>
-          <button class="scene-btn dash-card text-left" data-scene="sc_ham"><span class="dash-card-tag">RF Focus</span><div class="text-sm font-semibold text-orange-50 mt-1">SC Repeater Corridor</div><div class="text-[11px] text-stone-400 mt-0.5">Enables Ham Repeaters + US Roads and flies to South Carolina.</div></button>
-          <button class="scene-btn dash-card text-left" data-scene="clean_globe"><span class="dash-card-tag">Reset</span><div class="text-sm font-semibold text-orange-50 mt-1">Clean Orbit View</div><div class="text-[11px] text-stone-400 mt-0.5">Resets overlays to default Satellite and zooms out.</div></button>
+        <!-- Top-Right Axis Lock -->
+        <div id="axis-hud" class="forge-hud-item">
+          <div class="axis-row">
+            <span class="axis-label">AXIS</span>
+            <button class="axis-btn" data-axis="X">X</button>
+            <button class="axis-btn" data-axis="Y">Y</button>
+            <button class="axis-btn" data-axis="Z">Z</button>
+          </div>
+          <div id="part-status">TAP PART TO ACTUATE &middot; TAP EMPTY TO RESET</div>
+        </div>
+
+        <!-- Bottom-Left Camera Buttons -->
+        <div id="cam-hud" class="forge-hud-item">
+          <button class="hud-btn" id="btn-reset-cam">RESET CAMERA</button>
+          <button class="hud-btn" id="btn-auto-orient">AUTO-ORIENT</button>
+          <button class="hud-btn" id="btn-scale-fit">SCALE TO FIT</button>
+        </div>
+
+        <!-- Always-Visible Hold Animate Button -->
+        <button id="hold-animate-btn" type="button">HOLD ANIMATE</button>
+      </div>
+
+      <!-- Forge Bottom Info Deck -->
+      <div id="forge-deck">
+        <div class="forge-card">
+          <div class="forge-card-title">
+            <span>AMS 2 PRO FILAMENT SLOTS</span>
+            <label style="font-size:10px;cursor:pointer;">
+              <input type="checkbox" id="ams-color-toggle" checked /> TRUE COLORS
+            </label>
+          </div>
+          <div class="slot-row"><span><span class="slot-swatch" style="background:#2b333a;"></span>Slot 1: Charcoal Matte</span><span>HOUSING</span></div>
+          <div class="slot-row"><span><span class="slot-swatch" style="background:#f97316;"></span>Slot 2: Safety Orange</span><span>SLIDER</span></div>
+          <div class="slot-row"><span><span class="slot-swatch" style="background:#f1f5f9;"></span>Slot 3: Matte White</span><span>DIAL</span></div>
+        </div>
+
+        <div class="forge-card">
+          <div class="forge-card-title">
+            <span>PURGE WASTE ESTIMATOR (0.2mm)</span>
+            <span class="badge-warn">MED</span>
+          </div>
+          <div class="check-row"><span>Color Swaps</span><span>35 swaps</span></div>
+          <div class="check-row"><span>Est. Flush Waste</span><span>21.7 g</span></div>
+          <p style="font-size:10px;color:#6ee7b7;margin:6px 0 0;">Weighted by dark&harr;light transitions.</p>
+        </div>
+
+        <div class="forge-card">
+          <div class="forge-card-title">
+            <span>PRINTABILITY PRE-CHECK</span>
+            <span class="badge-pass">CUBE-FIT OK</span>
+          </div>
+          <div class="check-row"><span>Manifold / Watertight</span><span class="badge-pass">PASS</span></div>
+          <div class="check-row"><span>Bed Contact (Z=0)</span><span class="badge-pass">PASS</span></div>
+          <div class="check-row"><span>Min Wall (&ge; 0.8mm)</span><span class="badge-pass">PASS</span></div>
+          <div class="check-row"><span>Hollow Slider Void</span><span class="badge-pass">OPEN</span></div>
+          <button class="export-btn" id="btn-export-stl">EXPORT .STL (BAMBU P2S)</button>
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- TAB: INTEL -->
-    <div id="tab-intel" class="wr-panel hidden">
-      <div class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div class="dash-card">
-          <span class="dash-card-tag">Google Calendar OAuth</span>
-          <div class="text-sm font-semibold text-orange-50 mt-1">Voice Calendar Access</div>
-          <div id="calIntelStatus" class="text-xs text-stone-300 mt-1">Not connected. Add your OAuth Client ID in Key settings and tap Connect Calendar.</div>
-          <button id="connectCalBtn" class="mt-3 bg-orange-700 hover:bg-orange-600 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg">Connect Calendar</button>
+    <!-- LOGISTICS TAB -->
+    <section id="view-logistics" class="view-panel">
+      <div class="log-toolbar">
+        <button class="log-btn" onclick="document.execCommand('bold',false,null)"><b>B</b></button>
+        <button class="log-btn" onclick="document.execCommand('italic',false,null)"><i>I</i></button>
+        <button class="log-btn" onclick="document.execCommand('insertUnorderedList',false,null)">&bull; List</button>
+        <button class="log-btn accent" id="log-quick-import">+ Import Picture</button>
+        <span style="font-size:11px;color:var(--text-muted);margin-left:auto;">Long-press canvas to import &middot; 1-tap image to move &middot; Long-press image to resize/delete</span>
+      </div>
+      <div id="logistics-canvas-wrap">
+        <div id="logistics-editor" contenteditable="true" spellcheck="true"></div>
+      </div>
+      <input type="file" id="logistics-file-input" accept="image/*" style="display:none;" />
+    </section>
+
+    <!-- COMMS TAB (Real Leaflet + Esri Dark Gray US Map + Cached State Borders) -->
+    <section id="view-comms" class="view-panel">
+      <div class="comms-topbar">
+        <div class="comms-title-wrap">
+          <h2>US AMATEUR RADIO REPEATERS &mdash; LIVE USA MAP</h2>
+          <p>Tap any repeater dot to open its details right next to the pin.</p>
         </div>
-        <div class="dash-card">
-          <span class="dash-card-tag">External Research</span>
-          <div class="text-sm font-semibold text-orange-50 mt-1">Webb Online Document Archive</div>
-          <div class="text-xs text-stone-300 mt-1">Quick-jump straight to Webb Online for deep page-level queries, or ask Atlas to build sortable table cards &amp; find open-access scientific papers.</div>
-          <a href="https://app.thewebb.io" target="_blank" rel="noopener noreferrer" class="mt-3 inline-block bg-stone-800 hover:bg-stone-700 border border-orange-700/60 text-orange-200 text-[11px] font-semibold px-3 py-1.5 rounded-lg">Open Webb Online &nearr;</a>
+        <div class="comms-controls">
+          <input type="text" id="comms-filter" class="comms-input" placeholder="Filter callsign / city / freq..." />
+          <button class="comms-refresh-btn" id="comms-refresh">Refresh</button>
         </div>
       </div>
-    </div>
-  </div>
-
-  <!-- Floating Pop-Ups -->
-  <div id="wrNodePopup" class="wr-popup hidden"></div>
-  <div id="wrCanvasPopup" class="wr-popup hidden"></div>
-  <div id="wrTabPopup" class="wr-popup hidden"></div>
-
-  <!-- Folder Contents Modal -->
-  <div id="folderModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
-    <div class="bg-[#110d0b] border border-amber-600/70 rounded-2xl p-4 w-full max-w-lg shadow-2xl space-y-3 max-h-[80vh] flex flex-col">
-      <div class="flex items-center justify-between">
-        <div id="folderModalTitle" class="text-sm font-bold text-amber-200 uppercase tracking-wider">Folder</div>
-        <button id="closeFolderModalBtn" class="text-stone-400 hover:text-white text-xl leading-none">&times;</button>
+      <div class="comms-legend">
+        <div class="legend-items">
+          <span><span class="legend-dot" style="background:var(--vhf-blue);"></span>2m VHF (144-148 MHz)</span>
+          <span><span class="legend-dot" style="background:var(--uhf-orange);"></span>70cm UHF (420-450 MHz)</span>
+          <span><span class="legend-dot" style="background:var(--other-purple);"></span>Other Bands</span>
+        </div>
+        <span id="comms-count" style="color:var(--vhf-blue);font-weight:700;">0 shown</span>
       </div>
-      <div id="folderModalItems" class="space-y-2 overflow-y-auto flex-1 pr-1"></div>
-    </div>
-  </div>
-
-  <!-- Info Card on 3D Globe -->
-  <div id="infoCard" class="fixed bottom-24 left-3 right-3 max-w-md mx-auto bg-[#0e0a09]/92 backdrop-blur-xl border border-orange-800/70 rounded-2xl p-3.5 shadow-2xl transition-all duration-300 opacity-0 translate-y-4 pointer-events-none z-20">
-    <div class="flex items-start justify-between gap-2">
-      <div><h2 id="placeTitle" class="text-sm font-bold text-orange-50"></h2><p id="placeCoords" class="text-[11px] font-mono text-cyan-400 mt-0.5"></p></div>
-      <button id="closeCard" class="text-stone-400 hover:text-white text-lg leading-none px-1">&times;</button>
-    </div>
-    <p id="placeDesc" class="text-xs text-stone-300 mt-2 leading-relaxed max-h-28 overflow-y-auto whitespace-pre-line"></p>
-  </div>
-
-  <!-- Bottom Controls & Telemetry -->
-  <div class="fixed bottom-8 left-0 right-0 flex flex-col items-center gap-1.5 z-20 pointer-events-none px-4">
-    <div id="transcript" class="text-[11px] text-orange-100 bg-[#0d0908]/90 backdrop-blur border border-orange-900/60 px-3 py-1 rounded-full empty:hidden max-w-[90vw] truncate"></div>
-    <button id="stopAudioBtn" class="pointer-events-auto flex items-center gap-1.5 bg-[#120d0c]/92 hover:bg-stone-800 border border-stone-700/80 text-stone-100 font-semibold px-3.5 py-1.5 rounded-full shadow-lg text-[11px]">
-      <span class="w-2.5 h-2.5 rounded-sm bg-rose-500"></span><span>Mute</span>
-    </button>
-  </div>
-  <div id="telemetryBar">
-    <div class="flex items-center gap-3 truncate"><span id="teleNodes">0 REPEATERS</span><span>·</span><span id="teleCards">0 ITEMS</span><span class="hidden sm:inline">·</span><span id="teleCal" class="hidden sm:inline">CAL: OFF</span></div>
-    <div id="teleCoords">32.78° N, -79.93° W</div>
-  </div>
-
-  <!-- API Key Modal -->
-  <div id="keyModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
-    <div class="bg-[#110d0b] border border-orange-900/70 rounded-2xl p-5 w-full max-w-sm shadow-2xl space-y-2.5">
-      <h3 class="text-sm font-bold uppercase tracking-wider text-orange-100">Atlas Credentials (Local Only)</h3>
-      <div><label class="text-[10px] font-semibold uppercase text-stone-300">Gemini API Key (Voice)</label><input id="apiKeyInput" type="password" placeholder="AIza..." class="mt-1 w-full bg-black/60 border border-stone-700 rounded-lg px-3 py-1.5 text-xs text-white" /></div>
-      <div><label class="text-[10px] font-semibold uppercase text-stone-300">Finnhub API Key (SPCX &amp; TSLA Live Quotes)</label><input id="finnhubKeyInput" type="password" placeholder="Free key from finnhub.io" class="mt-1 w-full bg-black/60 border border-stone-700 rounded-lg px-3 py-1.5 text-xs text-white" /></div>
-      <div><label class="text-[10px] font-semibold uppercase text-stone-300">Google Calendar OAuth Client ID</label><input id="gcalClientIdInput" type="text" placeholder="123456-abc.apps.googleusercontent.com" class="mt-1 w-full bg-black/60 border border-stone-700 rounded-lg px-3 py-1.5 text-xs text-white" /></div>
-      <div class="flex items-center justify-end gap-2 pt-2">
-        <button id="cancelKeyBtn" class="px-3 py-1.5 text-xs text-stone-400">Cancel</button>
-        <button id="saveKeyBtn" class="px-4 py-1.5 bg-orange-600 hover:bg-orange-500 text-white font-semibold rounded-lg text-xs">Save</button>
+      <div id="comms-map"></div>
+      <div class="comms-notes-wrap">
+        <label>
+          <span>COMMS // FIELD LOG &amp; FREQ NOTES</span>
+          <span id="comms-save-status">AUTO-SAVED</span>
+        </label>
+        <textarea id="comms-notes" placeholder="Log repeater tones, SCHEART links, signal reports, and contacts..."></textarea>
       </div>
+    </section>
+
+    <!-- INTEL TAB -->
+    <section id="view-intel" class="view-panel">
+      <div class="placeholder-wrap">
+        <div class="card">
+          <h2>Intel Briefing Archive</h2>
+          <p>Dedicated space for research logs, reference summaries, and field intelligence notes.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Rename Project Modal -->
+<div id="rename-modal">
+  <div class="modal-box">
+    <h3>Rename Active Project</h3>
+    <input type="text" id="rename-input" placeholder="Enter new project name..." />
+    <div class="modal-actions">
+      <button class="hud-btn" id="rename-cancel">Cancel</button>
+      <button class="comms-refresh-btn" id="rename-save">Save Name</button>
     </div>
   </div>
+</div>
 
-  <script>
-    if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    function escapeHtml(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
-    function setStatus(text, color = 'bg-slate-400') { document.getElementById('status').textContent = text; document.getElementById('statusDot').className = `w-2 h-2 rounded-full ${color}`; }
+<!-- Logistics Canvas Context Menu (Import Picture) -->
+<div id="log-canvas-menu" class="ctx-menu">
+  <button class="ctx-btn" id="ctx-import-pic">&#128247; Import Picture from Gallery</button>
+</div>
 
-    // 1. CESIUM 3D GLOBE
-    const esriImagery = new Cesium.UrlTemplateImageryProvider({ url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', maximumLevel: 19 });
-    const esriTopo = new Cesium.UrlTemplateImageryProvider({ url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', maximumLevel: 19 });
-    const nasaNightLights = new Cesium.UrlTemplateImageryProvider({ url: 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png', maximumLevel: 8 });
-    const esriRoadsOverlay = new Cesium.UrlTemplateImageryProvider({ url: 'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', maximumLevel: 19 });
+<!-- Logistics Image Context Menu (Resize / Delete) -->
+<div id="log-img-menu" class="ctx-menu">
+  <div class="ctx-slider-row">
+    <span>Resize Width (<span id="img-size-val">240</span>px)</span>
+    <input type="range" id="img-resize-slider" min="80" max="640" value="240" />
+  </div>
+  <button class="ctx-btn danger" id="ctx-delete-img">&#128465; Delete Picture</button>
+</div>
 
-    const viewer = new Cesium.Viewer('cesiumContainer', {
-      baseLayer: Cesium.ImageryLayer.fromProviderAsync(Promise.resolve(esriImagery)),
-      baseLayerPicker: false, geocoder: false, homeButton: false, sceneModePicker: false,
-      navigationHelpButton: false, animation: false, timeline: false, fullscreenButton: false,
-      vrButton: false, infoBox: false, selectionIndicator: false
-    });
-    viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 1.5);
-    viewer.camera.setView({ destination: Cesium.Cartesian3.fromDegrees(-79.93, 32.78, 12000000) });
+<script>
+(() => {
+  /* ================= NAVIGATION ================= */
+  const tabs = document.querySelectorAll('.nav-tab');
+  const panels = document.querySelectorAll('.view-panel');
+  let commsMapInitialized = false;
+  let commsMap = null;
 
-    const quakesDS = new Cesium.CustomDataSource('quakes');
-    const bordersDS = new Cesium.CustomDataSource('borders');
-    const usStatesDS = new Cesium.CustomDataSource('us_states');
-    const repeaterLabelsDS = new Cesium.CustomDataSource('repeater_labels');
-    [quakesDS, bordersDS, usStatesDS, repeaterLabelsDS].forEach(ds => viewer.dataSources.add(ds));
-    const repeaterPoints = viewer.scene.primitives.add(new Cesium.PointPrimitiveCollection());
-    repeaterPoints.show = false;
-    let usRoadsLayer = null, showUSRoads = false, showRepeaters = false, showQuakes = false, mapMode = 'satellite';
-
-    viewer.camera.changed.addEventListener(() => {
-      const c = viewer.camera.positionCartographic;
-      if (c) document.getElementById('teleCoords').textContent = `${Cesium.Math.toDegrees(c.latitude).toFixed(2)}° N, ${Cesium.Math.toDegrees(c.longitude).toFixed(2)}° E`;
-    });
-
-    function showPlaceOnGlobe(name, lat, lng, summary, alt = 220000) {
-      viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(Number(lng), Number(lat), Math.max(800, Number(alt))), duration: 1.6 });
-      document.getElementById('placeTitle').textContent = name;
-      document.getElementById('placeCoords').textContent = `${Number(lat).toFixed(3)}°, ${Number(lng).toFixed(3)}°`;
-      document.getElementById('placeDesc').textContent = summary || '';
-      document.getElementById('infoCard').classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
-    }
-    function applyUSRoadsOverlay() {
-      if (usRoadsLayer) { viewer.imageryLayers.remove(usRoadsLayer, false); usRoadsLayer = null; }
-      if (showUSRoads) { usRoadsLayer = viewer.imageryLayers.addImageryProvider(esriRoadsOverlay); usRoadsLayer.alpha = 0.85; }
-    }
-    function switchBaseImagery() {
-      viewer.imageryLayers.removeAll();
-      viewer.imageryLayers.addImageryProvider(mapMode === 'night' ? nasaNightLights : mapMode === 'terrain' ? esriTopo : esriImagery);
-      applyUSRoadsOverlay();
-      document.getElementById('viewBtn').textContent = mapMode === 'night' ? 'Night' : mapMode === 'terrain' ? 'Terrain' : 'Satellite';
-    }
-    async function setLayerState(layer, on) {
-      const name = String(layer || '').toLowerCase();
-      if (name === 'ham_repeaters' || name === 'repeaters') {
-        showRepeaters = Boolean(on); document.getElementById('toggleRepeaters').checked = showRepeaters;
-        if (showRepeaters) await ensureRepeatersLoaded();
-        repeaterPoints.show = showRepeaters; repeaterLabelsDS.show = showRepeaters;
-      } else if (name === 'us_roads' || name === 'roads') {
-        showUSRoads = Boolean(on); document.getElementById('toggleUSRoads').checked = showUSRoads; applyUSRoadsOverlay();
-      } else if (name === 'earthquakes' || name === 'quakes') {
-        showQuakes = Boolean(on); document.getElementById('toggleQuakes').checked = showQuakes;
-        if (showQuakes) fetchLiveEarthquakes();
-        quakesDS.show = showQuakes;
-      } else if (name === 'borders') bordersDS.show = Boolean(on);
-      else if (name === 'us_states') usStatesDS.show = Boolean(on);
-      else if (['satellite','terrain','night'].includes(name)) { mapMode = name; switchBaseImagery(); }
-    }
-    async function fetchLiveEarthquakes() {
-      try {
-        const data = await (await fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson')).json();
-        quakesDS.entities.removeAll();
-        (data.features || []).forEach(f => {
-          const [lng, lat] = f.geometry.coordinates, mag = f.properties.mag || 2.5;
-          const color = mag >= 5 ? Cesium.Color.fromCssColorString('#f43f5e') : Cesium.Color.fromCssColorString('#fb923c');
-          quakesDS.entities.add({ name: `M${mag.toFixed(1)} Quake`, position: Cesium.Cartesian3.fromDegrees(lng, lat), ellipse: { semiMinorAxis: mag * 35000, semiMajorAxis: mag * 35000, material: color.withAlpha(0.35), outline: true, outlineColor: color, heightReference: Cesium.HeightReference.CLAMP_TO_GROUND } });
-        });
-      } catch (_) {}
-    }
-    (async () => {
-      try {
-        const [br, us] = await Promise.all([
-          fetch('https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json').then(r => r.json()),
-          fetch('https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json').then(r => r.json())
-        ]);
-        const addLines = (geo, ds, col) => (geo.features || []).forEach(f => {
-          const g = f.geometry; if (!g) return;
-          (g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []).forEach(p => p.forEach(ring => {
-            const deg = []; ring.forEach(pt => deg.push(pt[0], pt[1]));
-            if (deg.length >= 4) ds.entities.add({ polyline: { positions: Cesium.Cartesian3.fromDegreesArray(deg), width: 1, material: col, clampToGround: true } });
-          }));
-        });
-        addLines(br, bordersDS, Cesium.Color.BLACK.withAlpha(0.75));
-        addLines(us, usStatesDS, Cesium.Color.BLACK.withAlpha(0.65));
-      } catch (_) {}
-    })();
-
-    // 2. US HAM RADIO REPEATERS (Esri Dark Gray USA Map + CORS-Proxy Fallback + Inline Pop-Ups)
-    const FALLBACK_REPEATERS = [
-      { callsign: 'N4SER', frequency: 146.730, offset: -0.6, tone: '123.0', mode: 'FM / SCHEART', city: 'White Hall, SC', lat: 32.6815, lng: -80.7082 },
-      { callsign: 'WA4USN', frequency: 146.790, offset: -0.6, tone: '123.0', mode: 'FM / Linked', city: 'Charleston, SC', lat: 32.7765, lng: -79.9311 },
-      { callsign: 'W4CAE', frequency: 147.270, offset: +0.6, tone: '103.5', mode: 'FM', city: 'Summerville, SC', lat: 33.0185, lng: -80.1756 },
-      { callsign: 'K4HHI', frequency: 444.925, offset: +5.0, tone: '103.5', mode: 'FM / SCHEART', city: 'Ridgeland, SC', lat: 32.4807, lng: -80.9804 },
-      { callsign: 'W4DNR', frequency: 442.850, offset: +5.0, tone: '156.7', mode: 'FM', city: 'Columbia, SC', lat: 34.0007, lng: -81.0348 },
-      { callsign: 'W4BFB', frequency: 146.940, offset: -0.6, tone: '118.8', mode: 'FM', city: 'Charlotte, NC', lat: 35.2271, lng: -80.8431 },
-      { callsign: 'W4DOC', frequency: 146.820, offset: -0.6, tone: '146.2', mode: 'FM', city: 'Atlanta, GA', lat: 33.7490, lng: -84.3880 },
-      { callsign: 'W2NPT', frequency: 146.910, offset: -0.6, tone: '136.5', mode: 'FM', city: 'New York, NY', lat: 40.7128, lng: -74.0060 },
-      { callsign: 'W9ABC', frequency: 146.760, offset: -0.6, tone: '107.2', mode: 'FM', city: 'Chicago, IL', lat: 41.8781, lng: -87.6298 },
-      { callsign: 'W5TEX', frequency: 146.880, offset: -0.6, tone: '110.9', mode: 'FM', city: 'Dallas, TX', lat: 32.7767, lng: -96.7970 },
-      { callsign: 'W0DEN', frequency: 145.145, offset: -0.6, tone: '107.2', mode: 'FM', city: 'Denver, CO', lat: 39.7392, lng: -104.9903 },
-      { callsign: 'K6LAX', frequency: 449.980, offset: -5.0, tone: '131.8', mode: 'FM', city: 'Los Angeles, CA', lat: 34.0522, lng: -118.2437 },
-      { callsign: 'W7SEA', frequency: 146.960, offset: -0.6, tone: '103.5', mode: 'FM', city: 'Seattle, WA', lat: 47.6062, lng: -122.3321 }
-    ];
-    let repeaterData = [], repeatersLoaded = false, leafletMap = null, leafletLayer = null;
-    function bandHex(freqMhz) { return (freqMhz >= 144 && freqMhz <= 148) ? '#22d3ee' : (freqMhz >= 420 && freqMhz <= 450) ? '#fb923c' : '#c084fc'; }
-
-    async function ensureRepeatersLoaded(force = false) {
-      if (repeatersLoaded && !force) return;
-      setStatus('Loading US Ham Repeaters...', 'bg-cyan-400 animate-pulse');
-      let parsed = [], raw = null;
-      const targetUrl = 'https://hearham.com/api/repeaters/v1';
-      for (const url of [targetUrl, 'https://api.allorigins.win/raw?url=' + encodeURIComponent(targetUrl), 'https://corsproxy.io/?url=' + encodeURIComponent(targetUrl)]) {
-        try { const res = await fetch(url); if (res.ok) { raw = await res.json(); break; } } catch (_) {}
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.tab;
+      tabs.forEach(t => t.classList.toggle('active', t === tab));
+      panels.forEach(p => p.classList.toggle('active', p.id === 'view-' + target));
+      if (target === '3dmesh' && typeof resizeForge === 'function') {
+        setTimeout(resizeForge, 40);
       }
-      if (raw) {
-        const arr = Array.isArray(raw) ? raw : (raw.repeaters || raw.data || []);
-        parsed = arr
-          .filter(r => r && r.latitude != null && r.longitude != null && Number(r.latitude) > 17 && Number(r.latitude) < 72 && Number(r.longitude) < -64 && Number(r.longitude) > -170)
-          .slice(0, 8000)
-          .map(r => {
-            const f = Number(r.frequency) > 1000 ? Number(r.frequency) / 1e6 : Number(r.frequency || 0);
-            const off = Number(r.offset) > 1000 ? Number(r.offset) / 1e6 : Number(r.offset || 0);
-            return { callsign: String(r.callsign || 'UNK').toUpperCase(), frequency: Number(f.toFixed(4)), offset: Number(off.toFixed(3)), tone: String(r.decode || r.encode || r.tone || 'CSQ'), mode: String(r.modes || r.mode || 'FM'), city: String(r.city || r.location || 'USA'), lat: Number(r.latitude), lng: Number(r.longitude) };
-          });
+      if (target === 'comms') {
+        if (!commsMapInitialized) {
+          initCommsMap();
+          commsMapInitialized = true;
+        } else if (commsMap) {
+          setTimeout(() => commsMap.invalidateSize(), 120);
+        }
       }
-      repeaterData = parsed.length > 0 ? parsed : FALLBACK_REPEATERS;
-      repeaterPoints.removeAll(); repeaterLabelsDS.entities.removeAll();
-      repeaterData.forEach((r, idx) => {
-        const col = Cesium.Color.fromCssColorString(bandHex(r.frequency));
-        repeaterPoints.add({ id: `rep_${idx}`, position: Cesium.Cartesian3.fromDegrees(r.lng, r.lat), color: col, pixelSize: 5, outlineColor: Cesium.Color.BLACK, outlineWidth: 1 });
-        if (idx < 2500 || r.city.includes('SC')) {
-          repeaterLabelsDS.entities.add({ name: `${r.callsign} · ${r.frequency}`, position: Cesium.Cartesian3.fromDegrees(r.lng, r.lat), label: { text: `${r.callsign} · ${r.frequency}`, font: '600 11px ui-monospace, monospace', fillColor: col, outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, verticalOrigin: Cesium.VerticalOrigin.BOTTOM, pixelOffset: new Cesium.Cartesian2(0, -8), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 180000) } });
+    });
+  });
+
+  /* ================= 3D MESH (FORGE) ================= */
+  const stage = document.getElementById('forge-stage');
+  const canvas = document.getElementById('forge-canvas');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x090f0c);
+
+  const camera = new THREE.PerspectiveCamera(45, stage.clientWidth / Math.max(1, stage.clientHeight), 0.1, 2000);
+  camera.position.set(220, 175, 250);
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(stage.clientWidth, stage.clientHeight);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.target.set(0, 26, 0);
+
+  // Lights
+  scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+  dirLight.position.set(200, 320, 220);
+  scene.add(dirLight);
+  const rimLight = new THREE.DirectionalLight(0x6ee7b7, 0.28);
+  rimLight.position.set(-200, 120, -200);
+  scene.add(rimLight);
+
+  // Bambu Lab P2S 256 x 256 x 256 mm Wireframe Envelope
+  const gridHelper = new THREE.GridHelper(256, 16, 0x10b981, 0x183026);
+  scene.add(gridHelper);
+
+  const envGeo = new THREE.BoxGeometry(256, 256, 256);
+  const envEdges = new THREE.EdgesGeometry(envGeo);
+  const envWire = new THREE.LineSegments(envEdges, new THREE.LineBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.35 }));
+  envWire.position.set(0, 128, 0);
+  scene.add(envWire);
+
+  // Model Group
+  const modelGroup = new THREE.Group();
+  scene.add(modelGroup);
+
+  // True Filament Materials (Slot 1 Charcoal, Slot 2 Safety Orange, Slot 3 Matte White)
+  const matHousing = new THREE.MeshStandardMaterial({ color: 0x2b333a, roughness: 0.65, metalness: 0.1 });
+  const matSlider  = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45, metalness: 0.05 });
+  const matDial    = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4,  metalness: 0.05 });
+  const matAll = [matHousing, matSlider, matDial];
+
+  // Build TRUE HOLLOW Base Housing (open slider channel pocket + recessed dial walls)
+  const housingGroup = new THREE.Group();
+  housingGroup.userData.partName = 'housing';
+  const basePlate = new THREE.Mesh(new THREE.BoxGeometry(110, 8, 70), matHousing);
+  basePlate.position.set(0, 4, 0);
+  housingGroup.add(basePlate);
+
+  // Left & Right side walls leaving a real hollow center channel for the slider
+  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(22, 32, 70), matHousing);
+  leftWall.position.set(-44, 24, 0);
+  housingGroup.add(leftWall);
+
+  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(22, 32, 70), matHousing);
+  rightWall.position.set(44, 24, 0);
+  housingGroup.add(rightWall);
+
+  // Back wall leaving front open so slider travels visibly inside the hollow cavity
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(66, 32, 12), matHousing);
+  backWall.position.set(0, 24, -29);
+  housingGroup.add(backWall);
+
+  // Top deck bridge with side clearance over the hollow slot
+  const topDeck = new THREE.Mesh(new THREE.BoxGeometry(110, 8, 34), matHousing);
+  topDeck.position.set(0, 44, -18);
+  housingGroup.add(topDeck);
+
+  // Slider Sub-Part (sits inside the open void)
+  const sliderMesh = new THREE.Mesh(new THREE.BoxGeometry(58, 26, 48), matSlider);
+  sliderMesh.position.set(0, 21, 6);
+  sliderMesh.userData.partName = 'slider';
+
+  // Rotating Dial Sub-Part (with orientation tick)
+  const dialGroup = new THREE.Group();
+  dialGroup.position.set(28, 56, -18);
+  dialGroup.userData.partName = 'dial';
+  const dialCyl = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 16, 32), matDial);
+  dialGroup.add(dialCyl);
+  const dialMarker = new THREE.Mesh(new THREE.BoxGeometry(4, 17, 10), matSlider);
+  dialMarker.position.set(0, 0.5, 8);
+  dialGroup.add(dialMarker);
+
+  const partRoots = [housingGroup, sliderMesh, dialGroup];
+  partRoots.forEach(p => modelGroup.add(p));
+
+  // Target positions for Assemble vs Explode-to-bed (Z=0 -> Y=0 in Three.js)
+  const assembledPos = {
+    housing: new THREE.Vector3(0, 0, 0),
+    slider:  new THREE.Vector3(0, 21, 6),
+    dial:    new THREE.Vector3(28, 56, -18)
+  };
+  const explodedPos = {
+    housing: new THREE.Vector3(-48, 0, -28),
+    slider:  new THREE.Vector3(56, 13, 18),
+    dial:    new THREE.Vector3(56, 8, -48)
+  };
+
+  let isExploded = false;
+  let isXray = false;
+  let isIsolateMode = false;
+  let isolatedPart = null;
+  let activeAxis = null;
+  let isHoldingAnimate = false;
+  let sliderPhase = 0;
+
+  // Toggle Left Toolbar / Full-Viewport Minimize
+  const toggleArrow = document.getElementById('tb-toggle-arrow');
+  toggleArrow.addEventListener('click', () => {
+    const minimized = stage.classList.toggle('minimized');
+    toggleArrow.textContent = minimized ? '>' : '<';
+  });
+
+  // Toolbar Buttons
+  const tbPointer = document.getElementById('tb-pointer');
+  const tbIsolate = document.getElementById('tb-isolate');
+  const tbXray    = document.getElementById('tb-xray');
+  const tbExplode = document.getElementById('tb-explode');
+  const tbAssemble= document.getElementById('tb-assemble');
+  const partStatus = document.getElementById('part-status');
+
+  function setActiveTool(btn) {
+    [tbPointer, tbIsolate].forEach(b => b.classList.toggle('active', b === btn));
+  }
+
+  function clearIsolation() {
+    isolatedPart = null;
+    partRoots.forEach(p => {
+      p.visible = true;
+      p.traverse(child => {
+        if (child.isMesh && child.material && child.material.emissive) {
+          child.material.emissive.setHex(0x000000);
         }
       });
-      repeatersLoaded = true;
-      document.getElementById('teleNodes').textContent = `${repeaterData.length.toLocaleString()} REPEATERS`;
-      renderRepeaterTab(document.getElementById('repeaterSearchInput').value);
-      setStatus(`Loaded ${repeaterData.length.toLocaleString()} US repeaters`, 'bg-cyan-400');
+    });
+  }
+
+  tbPointer.addEventListener('click', () => {
+    isIsolateMode = false;
+    setActiveTool(tbPointer);
+    clearIsolation();
+    partStatus.textContent = 'TAP PART TO ACTUATE · TAP EMPTY TO RESET';
+  });
+
+  tbIsolate.addEventListener('click', () => {
+    isIsolateMode = true;
+    setActiveTool(tbIsolate);
+    partStatus.textContent = 'ISOLATE MODE: TAP ANY PART';
+  });
+
+  tbXray.addEventListener('click', () => {
+    isXray = !isXray;
+    tbXray.classList.toggle('active', isXray);
+    matAll.forEach(m => {
+      m.transparent = isXray;
+      m.opacity = isXray ? 0.34 : 1.0;
+      m.depthWrite = !isXray;
+      m.needsUpdate = true;
+    });
+  });
+
+  tbExplode.addEventListener('click', () => {
+    isExploded = true;
+    clearIsolation();
+    partStatus.textContent = 'EXPLODED TO BED (Z=0)';
+  });
+
+  tbAssemble.addEventListener('click', () => {
+    isExploded = false;
+    clearIsolation();
+    partStatus.textContent = 'ASSEMBLED PREVIEW';
+  });
+
+  // AMS True Colors toggle
+  document.getElementById('ams-color-toggle').addEventListener('change', (e) => {
+    if (e.target.checked) {
+      matHousing.color.setHex(0x2b333a);
+      matSlider.color.setHex(0xf97316);
+      matDial.color.setHex(0xf1f5f9);
+    } else {
+      matHousing.color.setHex(0x64748b);
+      matSlider.color.setHex(0x64748b);
+      matDial.color.setHex(0x64748b);
     }
-    function initLeafletRepeaterMap() {
-      if (leafletMap) { setTimeout(() => leafletMap.invalidateSize(), 80); return; }
-      leafletMap = L.map('repeaterMap', { center: [38.5, -96.5], zoom: 4, preferCanvas: true });
-      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: '&copy; Esri', maxZoom: 16 }).addTo(leafletMap);
-      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, pane: 'overlayPane' }).addTo(leafletMap);
-      leafletLayer = L.layerGroup().addTo(leafletMap);
-    }
-    function renderRepeaterTab(filterText) {
-      initLeafletRepeaterMap();
-      const q = String(filterText || '').trim().toLowerCase();
-      const matches = repeaterData.filter(r => !q || r.callsign.toLowerCase().includes(q) || r.city.toLowerCase().includes(q) || String(r.frequency).includes(q));
-      document.getElementById('repeaterMapCount').textContent = `${matches.length.toLocaleString()} shown`;
-      if (leafletLayer) {
-        leafletLayer.clearLayers();
-        matches.slice(0, 2500).forEach(r => {
-          const m = L.circleMarker([r.lat, r.lng], { radius: 4.5, color: '#000', weight: 0.7, fillColor: bandHex(r.frequency), fillOpacity: 0.88 });
-          const offSign = r.offset >= 0 ? '+' : '';
-          m.bindPopup(`
-            <div style="font-size:11px;line-height:1.45;min-width:170px;color:#f5f5f4;">
-              <div style="font-family:monospace;font-weight:700;color:#22d3ee;font-size:13px;">${escapeHtml(r.callsign)} · ${r.frequency} MHz</div>
-              <div style="color:#d6d3d1;margin:2px 0;">${escapeHtml(r.city)}</div>
-              <div style="font-family:monospace;font-size:10px;color:#a8a29e;">Offset: ${offSign}${r.offset} MHz · Tone: ${escapeHtml(r.tone)}<br/>Mode: ${escapeHtml(r.mode)}</div>
-              <button onclick="window.flyRep(${r.lat},${r.lng},'${escapeHtml(r.callsign)}',${r.frequency},${r.offset},'${escapeHtml(r.tone)}','${escapeHtml(r.mode)}','${escapeHtml(r.city)}')"
-                style="margin-top:6px;width:100%;background:#0e7490;color:#fff;padding:4px 8px;border-radius:5px;font-weight:600;border:none;cursor:pointer;">
-                Fly on 3D Globe
-              </button>
-            </div>
-          `);
-          m.addTo(leafletLayer);
-        });
+  });
+
+  // Axis Lock Buttons
+  document.querySelectorAll('.axis-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const axis = btn.dataset.axis;
+      activeAxis = (activeAxis === axis) ? null : axis;
+      document.querySelectorAll('.axis-btn').forEach(b => b.classList.toggle('active', b.dataset.axis === activeAxis));
+      partStatus.textContent = activeAxis ? `AXIS LOCK: ${activeAxis}` : 'FREE ORBIT';
+    });
+  });
+
+  // Camera Buttons
+  document.getElementById('btn-reset-cam').addEventListener('click', () => {
+    camera.position.set(220, 175, 250);
+    controls.target.set(0, 26, 0);
+    modelGroup.rotation.set(0, 0, 0);
+    controls.update();
+  });
+  document.getElementById('btn-auto-orient').addEventListener('click', () => {
+    modelGroup.rotation.set(0, 0, 0);
+    partStatus.textContent = 'AUTO-ORIENTED TO BED';
+  });
+  document.getElementById('btn-scale-fit').addEventListener('click', () => {
+    modelGroup.scale.set(1, 1, 1);
+    partStatus.textContent = 'SCALED TO FIT 256³ mm';
+  });
+
+  // Press-and-Hold Animate Button
+  const holdBtn = document.getElementById('hold-animate-btn');
+  const startHold = (e) => { e.preventDefault(); isHoldingAnimate = true; holdBtn.classList.add('holding'); };
+  const stopHold  = () => { isHoldingAnimate = false; holdBtn.classList.remove('holding'); };
+  holdBtn.addEventListener('pointerdown', startHold);
+  window.addEventListener('pointerup', stopHold);
+  window.addEventListener('pointercancel', stopHold);
+
+  // Raycasting for Part Actuation & Isolate Mode
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let downPos = { x: 0, y: 0 };
+
+  canvas.addEventListener('pointerdown', (e) => {
+    downPos = { x: e.clientX, y: e.clientY };
+  });
+
+  canvas.addEventListener('pointerup', (e) => {
+    const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+    if (dist > 8) return; // Ignore drags
+
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+
+    const hits = raycaster.intersectObjects(partRoots, true);
+    if (hits.length === 0) {
+      if (activeAxis) {
+        activeAxis = null;
+        document.querySelectorAll('.axis-btn').forEach(b => b.classList.remove('active'));
+        modelGroup.rotation.set(0, 0, 0);
+        partStatus.textContent = 'RESET ORIENTATION';
       }
+      return;
     }
-    window.flyRep = (lat, lng, call, freq, off, tone, mode, city) => {
-      setDashboardOpen(false);
-      showPlaceOnGlobe(`${call} Repeater`, lat, lng, `Channel: ${freq} MHz\nOffset: ${off >= 0 ? '+' : ''}${off} MHz\nTone: ${tone}\nMode: ${mode}\nLocation: ${city}`, 90000);
+
+    // Find top-level part root
+    let root = hits[0].object;
+    while (root.parent && root.parent !== modelGroup) root = root.parent;
+
+    if (isIsolateMode) {
+      isolatedPart = root;
+      partRoots.forEach(p => {
+        p.visible = (p === isolatedPart);
+        p.traverse(child => {
+          if (child.isMesh && child.material && child.material.emissive) {
+            child.material.emissive.setHex(p === isolatedPart ? 0x064e3b : 0x000000);
+          }
+        });
+      });
+      partStatus.textContent = `ISOLATED: ${root.userData.partName.toUpperCase()}`;
+    } else if (root.userData.partName === 'slider') {
+      sliderPhase = sliderPhase > 0.5 ? 0 : 1;
+      partStatus.textContent = sliderPhase ? 'SLIDER: EXTENDED' : 'SLIDER: RETRACTED';
+    } else if (root.userData.partName === 'dial') {
+      dialGroup.rotation.y += Math.PI / 3;
+      partStatus.textContent = 'DIAL: ROTATED +60°';
+    }
+  });
+
+  // STL Export
+  document.getElementById('btn-export-stl').addEventListener('click', () => {
+    const exporter = new THREE.STLExporter();
+    const result = exporter.parse(modelGroup);
+    const blob = new Blob([result], { type: 'text/plain' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = (document.getElementById('project-name-label').textContent.trim() || 'atlas_model') + '.stl';
+    link.click();
+  });
+
+  // Custom Project Dropdown + Reliable Rename (Long-press ~500ms OR menu item)
+  const defaultProjects = ['Radio Dock v2.1 (Slider + Dial)', 'Field Case v1.0', 'Antenna Mount v1.2'];
+  let projects = JSON.parse(localStorage.getItem('atlas_3d_projects') || 'null') || defaultProjects;
+  let activeProjIdx = parseInt(localStorage.getItem('atlas_3d_active_idx') || '0', 10) || 0;
+
+  const projBtn = document.getElementById('project-dropdown-btn');
+  const projMenu = document.getElementById('project-dropdown-menu');
+  const projLabel = document.getElementById('project-name-label');
+  const renameModal = document.getElementById('rename-modal');
+  const renameInput = document.getElementById('rename-input');
+
+  function renderProjectUI() {
+    projLabel.textContent = projects[activeProjIdx];
+    projMenu.querySelectorAll('.proj-menu-item[data-proj]').forEach(el => {
+      const idx = parseInt(el.dataset.proj, 10);
+      el.textContent = projects[idx];
+      el.classList.toggle('active', idx === activeProjIdx);
+    });
+    localStorage.setItem('atlas_3d_projects', JSON.stringify(projects));
+    localStorage.setItem('atlas_3d_active_idx', String(activeProjIdx));
+  }
+  renderProjectUI();
+
+  let projPressTimer = null;
+  let didLongPressProj = false;
+  projBtn.addEventListener('pointerdown', () => {
+    didLongPressProj = false;
+    projPressTimer = setTimeout(() => {
+      didLongPressProj = true;
+      projMenu.classList.remove('open');
+      openRenameModal();
+    }, 500);
+  });
+  projBtn.addEventListener('pointerup', () => {
+    clearTimeout(projPressTimer);
+    if (!didLongPressProj) projMenu.classList.toggle('open');
+  });
+  projBtn.addEventListener('pointercancel', () => clearTimeout(projPressTimer));
+
+  projMenu.querySelectorAll('.proj-menu-item[data-proj]').forEach(item => {
+    item.addEventListener('click', () => {
+      activeProjIdx = parseInt(item.dataset.proj, 10);
+      renderProjectUI();
+      projMenu.classList.remove('open');
+    });
+  });
+
+  function openRenameModal() {
+    renameInput.value = projects[activeProjIdx];
+    renameModal.classList.add('open');
+    setTimeout(() => renameInput.focus(), 50);
+  }
+  document.getElementById('menu-rename-btn').addEventListener('click', () => {
+    projMenu.classList.remove('open');
+    openRenameModal();
+  });
+  document.getElementById('rename-cancel').addEventListener('click', () => renameModal.classList.remove('open'));
+  document.getElementById('rename-save').addEventListener('click', () => {
+    const val = renameInput.value.trim();
+    if (val) {
+      projects[activeProjIdx] = val;
+      renderProjectUI();
+    }
+    renameModal.classList.remove('open');
+  });
+
+  function resizeForge() {
+    const w = stage.clientWidth;
+    const h = Math.max(1, stage.clientHeight);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  }
+  window.addEventListener('resize', resizeForge);
+
+  function animateForge() {
+    requestAnimationFrame(animateForge);
+    const targetSet = isExploded ? explodedPos : assembledPos;
+    housingGroup.position.lerp(targetSet.housing, 0.14);
+
+    // Hold-to-animate behavior
+    if (isHoldingAnimate) {
+      sliderPhase = Math.min(1, sliderPhase + 0.08);
+      dialGroup.rotation.y += 0.09;
+    } else if (!isExploded && sliderPhase > 0 && partStatus.textContent !== 'SLIDER: EXTENDED') {
+      sliderPhase = Math.max(0, sliderPhase - 0.08);
+    }
+    const sliderTarget = targetSet.slider.clone();
+    if (!isExploded) sliderTarget.z += sliderPhase * 32;
+    sliderMesh.position.lerp(sliderTarget, 0.16);
+    dialGroup.position.lerp(targetSet.dial, 0.14);
+
+    if (activeAxis) {
+      if (activeAxis === 'X') modelGroup.rotation.x += 0.008;
+      if (activeAxis === 'Y') modelGroup.rotation.y += 0.008;
+      if (activeAxis === 'Z') modelGroup.rotation.z += 0.008;
+    }
+
+    controls.update();
+    renderer.render(scene, renderer.scene || scene);
+  }
+  animateForge();
+
+  /* ================= COMMS (Real Leaflet + Esri Dark Gray US Map) ================= */
+  const repeaters = [
+    { call: 'W4CAE', city: 'Summerville, SC', freq: '146.790 MHz', offset: '-0.600', tone: '123.0 Hz', band: '2m', lat: 33.0185, lng: -80.1756 },
+    { call: 'K4SCH', city: 'Ridgeland, SC (SCHEART)', freq: '147.240 MHz', offset: '+0.600', tone: '123.0 Hz', band: '2m', lat: 32.4807, lng: -80.9804 },
+    { call: 'W4CHS', city: 'Charleston, SC', freq: '444.225 MHz', offset: '+5.000', tone: '123.0 Hz', band: '70cm', lat: 32.7765, lng: -79.9311 },
+    { call: 'W4ATL', city: 'Atlanta, GA', freq: '146.820 MHz', offset: '-0.600', tone: '146.2 Hz', band: '2m', lat: 33.7490, lng: -84.3880 },
+    { call: 'K4MIA', city: 'Miami, FL', freq: '146.760 MHz', offset: '-0.600', tone: '94.8 Hz', band: '2m', lat: 25.7617, lng: -80.1918 },
+    { call: 'W5DAL', city: 'Dallas, TX', freq: '146.880 MHz', offset: '-0.600', tone: '110.9 Hz', band: '2m', lat: 32.7767, lng: -96.7970 },
+    { call: 'K0DEN', city: 'Denver, CO', freq: '449.450 MHz', offset: '-5.000', tone: '103.5 Hz', band: '70cm', lat: 39.7392, lng: -104.9903 },
+    { call: 'W7SEA', city: 'Seattle, WA', freq: '146.960 MHz', offset: '-0.600', tone: '103.5 Hz', band: '2m', lat: 47.6062, lng: -122.3321 },
+    { call: 'W6LAX', city: 'Los Angeles, CA', freq: '447.000 MHz', offset: '-5.000', tone: '131.8 Hz', band: '70cm', lat: 34.0522, lng: -118.2437 },
+    { call: 'W9CHI', city: 'Chicago, IL', freq: '146.760 MHz', offset: '-0.600', tone: '107.2 Hz', band: '2m', lat: 41.8781, lng: -87.6298 },
+    { call: 'W2NYC', city: 'New York, NY', freq: '147.000 MHz', offset: '+0.600', tone: '136.5 Hz', band: '2m', lat: 40.7128, lng: -74.0060 },
+    { call: 'W4GMR', city: 'Columbia, SC', freq: '224.840 MHz', offset: '-1.600', tone: '156.7 Hz', band: 'other', lat: 34.0007, lng: -81.0348 }
+  ];
+
+  let markerLayer = null;
+
+  function renderMarkers(filterText = '') {
+    if (!markerLayer) return;
+    markerLayer.clearLayers();
+    const q = filterText.trim().toLowerCase();
+    let shown = 0;
+
+    repeaters.forEach(r => {
+      const hay = `${r.call} ${r.city} ${r.freq} ${r.band}`.toLowerCase();
+      if (q && !hay.includes(q)) return;
+      shown++;
+      const color = r.band === '2m' ? '#38bdf8' : r.band === '70cm' ? '#fb923c' : '#c084fc';
+      const dot = L.circleMarker([r.lat, r.lng], {
+        radius: 7, fillColor: color, color: '#0b0e11', weight: 1.5, opacity: 1, fillOpacity: 0.95
+      }).bindPopup(
+        `<div style="font-size:12px;line-height:1.45;">
+          <strong style="color:${color};font-size:13px;">${r.call}</strong><br/>
+          ${r.city}<br/>
+          <b>${r.freq}</b> (${r.offset})<br/>
+          Tone: ${r.tone}
+        </div>`
+      );
+      dot.addTo(markerLayer);
+    });
+    document.getElementById('comms-count').textContent = `${shown} shown`;
+  }
+
+  function initCommsMap() {
+    commsMap = L.map('comms-map', { zoomControl: true }).setView([38.5, -96.0], 4);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 16, attribution: 'Esri'
+    }).addTo(commsMap);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 16
+    }).addTo(commsMap);
+
+    markerLayer = L.layerGroup().addTo(commsMap);
+    renderMarkers();
+
+    // Load cached US States GeoJSON (zero lag on subsequent opens)
+    const cachedStates = localStorage.getItem('atlas_us_states_geojson');
+    const drawStates = (geojson) => {
+      L.geoJSON(geojson, {
+        style: { color: '#475569', weight: 1, fillOpacity: 0 },
+        onEachFeature: (feature, layer) => {
+          if (feature.properties && feature.properties.name && layer.getBounds) {
+            const center = layer.getBounds().getCenter();
+            L.marker(center, {
+              icon: L.divIcon({
+                className: 'state-label-icon',
+                html: feature.properties.name.toUpperCase(),
+                iconSize: [80, 14]
+              }),
+              interactive: false
+            }).addTo(commsMap);
+          }
+        }
+      }).addTo(commsMap);
     };
-    document.getElementById('repeaterSearchInput').addEventListener('input', (e) => renderRepeaterTab(e.target.value));
-    document.getElementById('reloadRepeatersBtn').addEventListener('click', () => ensureRepeatersLoaded(true));
 
-    // 3. TICKER ENGINE (Sports Scores/Times/Finals + ONLY SPCX, TSLA, BTC, DOGE)
-    const TICKER_PREFS_KEY = 'atlas_ticker_prefs_v2';
-    function getTickerPrefs() {
-      try { return Object.assign({ enabled: true, showNews: true, showSports: true, showStocks: true }, JSON.parse(localStorage.getItem(TICKER_PREFS_KEY) || '{}')); }
-      catch (_) { return { enabled: true, showNews: true, showSports: true, showStocks: true }; }
+    if (cachedStates) {
+      try { drawStates(JSON.parse(cachedStates)); } catch (e) {}
+    } else {
+      fetch('https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json')
+        .then(res => res.json())
+        .then(data => {
+          try { localStorage.setItem('atlas_us_states_geojson', JSON.stringify(data)); } catch (e) {}
+          drawStates(data);
+        })
+        .catch(() => {});
     }
-    function saveTickerPrefs(p) { localStorage.setItem(TICKER_PREFS_KEY, JSON.stringify(p)); document.getElementById('atlasTicker').classList.toggle('hidden-ticker', !p.enabled); document.getElementById('toggleTicker').checked = p.enabled; }
-    async function refreshTickerData() {
-      const prefs = getTickerPrefs(), track = document.getElementById('atlasTickerTrack');
-      if (!prefs.enabled || !track) return;
-      const items = [];
-      if (prefs.showSports) {
-        for (const lg of [
-          { tag: 'NFL', url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard' },
-          { tag: 'NBA', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard' },
-          { tag: 'NHL', url: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard' }
-        ]) {
-          try {
-            const res = await fetch(lg.url); if (!res.ok) continue;
-            const data = await res.json();
-            (data.events || []).slice(0, 4).forEach(ev => {
-              const comp = ev.competitions && ev.competitions[0]; if (!comp) return;
-              const away = comp.competitors.find(c => c.homeAway === 'away'), home = comp.competitors.find(c => c.homeAway === 'home');
-              const st = comp.status && comp.status.type, state = st ? st.state : 'pre', detail = st ? (st.shortDetail || st.detail || '') : '';
-              if (!away || !home) return;
-              const aN = away.team.abbreviation || away.team.shortDisplayName, hN = home.team.abbreviation || home.team.shortDisplayName;
-              const line = state === 'pre'
-                ? `${aN} @ ${hN} <span style="color:#a8a29e">(${escapeHtml(detail)})</span>`
-                : `${aN} <b>${escapeHtml(away.score)}</b> - ${hN} <b>${escapeHtml(home.score)}</b> <span style="color:${state === 'in' ? '#4ade80' : '#a8a29e'}">(${escapeHtml(detail)})</span>`;
-              items.push(`<span class="ticker-tag">${lg.tag}</span>${line}`);
-            });
-          } catch (_) {}
-        }
-      }
-      if (prefs.showStocks) {
-        const fhKey = localStorage.getItem('finnhub_api_key') || '';
-        for (const sym of ['SPCX', 'TSLA']) {
-          if (fhKey) {
-            try {
-              const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${sym}&token=${encodeURIComponent(fhKey)}`);
-              if (res.ok) {
-                const q = await res.json();
-                if (q && q.c) {
-                  const pct = q.dp != null ? q.dp : 0, col = pct >= 0 ? '#4ade80' : '#f87171', sgn = pct >= 0 ? '+' : '';
-                  items.push(`<span class="ticker-tag">${sym}</span>$${q.c.toFixed(2)} <span style="color:${col}">(${sgn}${pct.toFixed(2)}%)</span>`);
-                }
-              }
-            } catch (_) {}
-          } else items.push(`<span class="ticker-tag">${sym}</span>(Add Finnhub key in Key modal)`);
-        }
-        try {
-          const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,dogecoin&vs_currencies=usd&include_24hr_change=true');
-          if (res.ok) {
-            const d = await res.json();
-            if (d.bitcoin) { const p = d.bitcoin.usd_24h_change || 0; items.push(`<span class="ticker-tag">BTC</span>$${Math.round(d.bitcoin.usd).toLocaleString()} <span style="color:${p>=0?'#4ade80':'#f87171'}">(${p>=0?'+':''}${p.toFixed(2)}%)</span>`); }
-            if (d.dogecoin) { const p = d.dogecoin.usd_24h_change || 0; items.push(`<span class="ticker-tag">DOGE</span>$${d.dogecoin.usd.toFixed(4)} <span style="color:${p>=0?'#4ade80':'#f87171'}">(${p>=0?'+':''}${p.toFixed(2)}%)</span>`); }
+  }
+
+  document.getElementById('comms-filter').addEventListener('input', (e) => renderMarkers(e.target.value));
+  document.getElementById('comms-refresh').addEventListener('click', () => {
+    renderMarkers(document.getElementById('comms-filter').value);
+    if (commsMap) commsMap.invalidateSize();
+  });
+
+  // Comms Green Monospace Notes Auto-Save
+  const commsNotes = document.getElementById('comms-notes');
+  commsNotes.value = localStorage.getItem('atlas_comms_notes') || '';
+  commsNotes.addEventListener('input', () => {
+    localStorage.setItem('atlas_comms_notes', commsNotes.value);
+    document.getElementById('comms-save-status').textContent = 'SAVED ' + new Date().toLocaleTimeString();
+  });
+
+  /* ================= LOGISTICS (Word-Style Editor + Movable/Resizable Gallery Images) ================= */
+  const logWrap = document.getElementById('logistics-canvas-wrap');
+  const logEditor = document.getElementById('logistics-editor');
+  const fileInput = document.getElementById('logistics-file-input');
+  const canvasMenu = document.getElementById('log-canvas-menu');
+  const imgMenu = document.getElementById('log-img-menu');
+  const resizeSlider = document.getElementById('img-resize-slider');
+  const imgSizeVal = document.getElementById('img-size-val');
+
+  logEditor.innerHTML = localStorage.getItem('atlas_logistics_html') || '';
+  logEditor.addEventListener('input', () => {
+    localStorage.setItem('atlas_logistics_html', logEditor.innerHTML);
+  });
+
+  let placedImages = JSON.parse(localStorage.getItem('atlas_logistics_images') || '[]');
+  let selectedImgId = null;
+  let lastImportCoords = { x: 40, y: 80 };
+
+  function saveImages() {
+    localStorage.setItem('atlas_logistics_images', JSON.stringify(placedImages));
+  }
+
+  function renderImages() {
+    logWrap.querySelectorAll('.log-img-item').forEach(el => el.remove());
+    placedImages.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'log-img-item' + (item.id === selectedImgId ? ' selected' : '');
+      div.style.left = item.x + 'px';
+      div.style.top = item.y + 'px';
+      div.style.width = item.w + 'px';
+      div.innerHTML = `<img src="${item.src}" alt="Attachment" />`;
+
+      let pressTimer = null;
+      let dragging = false;
+      let moved = false;
+      let startX = 0, startY = 0, origX = item.x, origY = item.y;
+
+      div.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        selectedImgId = item.id;
+        logWrap.querySelectorAll('.log-img-item').forEach(el => el.classList.remove('selected'));
+        div.classList.add('selected');
+
+        dragging = true;
+        moved = false;
+        startX = e.clientX;
+        startY = e.clientY;
+        origX = item.x;
+        origY = item.y;
+
+        pressTimer = setTimeout(() => {
+          if (!moved) {
+            dragging = false;
+            openImgMenu(e.clientX, e.clientY, item);
           }
-        } catch (_) {}
-      }
-      if (prefs.showNews) {
-        try {
-          const res = await fetch('https://api.rss2json.com/v1/api.json?rss_url=https://feeds.npr.org/1001/rss.xml');
-          if (res.ok) (await res.json()).items.slice(0, 4).forEach(it => items.push(`<span class="ticker-tag">NEWS</span>${escapeHtml(it.title)}`));
-        } catch (_) {}
-      }
-      if (!items.length) items.push(`<span class="ticker-tag">ATLAS</span>Ticker active.`);
-      track.innerHTML = items.join('<span class="ticker-sep">•</span>');
-      track.style.animation = 'none'; void track.offsetWidth; track.style.animation = 'atlasTickerScroll 52s linear infinite';
-    }
-    saveTickerPrefs(getTickerPrefs()); refreshTickerData(); setInterval(refreshTickerData, 90000);
-
-    // 4. WAR ROOM MULTI-BOARD INLINE TABS + INFINITE FREE-ROAM CANVAS
-    const BOARDS_INDEX_KEY = 'atlas_wr_boards_index_v1';
-    const ACTIVE_BOARD_KEY = 'atlas_wr_active_board_v1';
-    let boardList = (() => {
-      try {
-        const list = JSON.parse(localStorage.getItem(BOARDS_INDEX_KEY) || 'null');
-        return Array.isArray(list) && list.length ? list : [
-          { id: 'tab_1', name: 'New Tab' }
-        ];
-      } catch (_) {
-        return [{ id: 'tab_1', name: 'New Tab' }];
-      }
-    })();
-    let activeBoardId = localStorage.getItem(ACTIVE_BOARD_KEY) || boardList[0].id;
-    const boardKey = (id) => `atlas_wr_board_${id}`;
-    const inkKey = (id) => `atlas_wr_ink_${id}`;
-    const camKey = (id) => `atlas_wr_cam_${id}`;
-
-    const tabsWrap = document.getElementById('wrBoardTabsWrap');
-    const tabPopup = document.getElementById('wrTabPopup');
-
-    function hidePopups() {
-      nodePopup.classList.add('hidden');
-      canvasPopup.classList.add('hidden');
-      tabPopup.classList.add('hidden');
-    }
-
-    function openTabPopup(board, clientX, clientY) {
-      hidePopups();
-      tabPopup.innerHTML = `
-        <button id="tpRenameBtn">Rename</button>
-        <button id="tpDeleteBtn" class="danger">Delete</button>
-      `;
-      tabPopup.style.left = `${Math.min(window.innerWidth - 180, Math.max(8, clientX))}px`;
-      tabPopup.style.top = `${Math.min(window.innerHeight - 60, Math.max(40, clientY + 12))}px`;
-      tabPopup.classList.remove('hidden');
-
-      document.getElementById('tpRenameBtn').onclick = () => {
-        hidePopups();
-        const next = prompt('Rename this tab:', board.name);
-        if (next === null || !next.trim()) return;
-        board.name = next.trim();
-        saveBoardsIndex();
-        setStatus(`Renamed to: ${board.name}`, 'bg-amber-400');
-      };
-      document.getElementById('tpDeleteBtn').onclick = () => {
-        hidePopups();
-        deleteBoard(board.id);
-      };
-    }
-
-    function deleteBoard(delId) {
-      const target = boardList.find(b => b.id === delId);
-      if (!target) return;
-      if (boardList.length === 1) {
-        setStatus('Cannot delete your last tab', 'bg-amber-400');
-        return;
-      }
-      if (!confirm(`Are you sure you want to delete "${target.name}" and all its items?`)) return;
-      localStorage.removeItem(boardKey(delId));
-      localStorage.removeItem(inkKey(delId));
-      localStorage.removeItem(camKey(delId));
-      boardList = boardList.filter(b => b.id !== delId);
-      if (activeBoardId === delId) {
-        activeBoardId = boardList[0].id;
-        boardState = loadBoard(activeBoardId);
-        loadBoardInkAndCam(activeBoardId);
-        renderBoard();
-      }
-      saveBoardsIndex();
-      setStatus(`Deleted: ${target.name}`, 'bg-rose-400');
-    }
-
-    function saveBoardsIndex() {
-      localStorage.setItem(BOARDS_INDEX_KEY, JSON.stringify(boardList));
-      localStorage.setItem(ACTIVE_BOARD_KEY, activeBoardId);
-      renderBoardTabs();
-    }
-
-    function renderBoardTabs() {
-      if (!tabsWrap) return;
-      tabsWrap.innerHTML = '';
-
-      // Leading '+' button to add a new tab
-      const addBtn = document.createElement('button');
-      addBtn.className = 'wr-board-add-btn';
-      addBtn.title = 'Add New Tab';
-      addBtn.textContent = '+';
-      addBtn.addEventListener('click', () => {
-        const name = prompt('New tab name:', 'New Tab');
-        if (name === null) return;
-        const cleanName = name.trim() || 'New Tab';
-        const id = 'b_' + Date.now();
-        boardList.push({ id, name: cleanName });
-        saveBoardsIndex();
-        switchBoard(id);
+        }, 500);
       });
-      tabsWrap.appendChild(addBtn);
 
-      // Render each board tab with an '×' close button and long-press to Rename
-      boardList.forEach(b => {
-        const tabEl = document.createElement('div');
-        tabEl.className = 'wr-board-tab' + (b.id === activeBoardId ? ' active' : '');
-
-        const label = document.createElement('span');
-        label.textContent = b.name;
-        tabEl.appendChild(label);
-
-        const closeBtn = document.createElement('span');
-        closeBtn.className = 'wr-board-tab-close';
-        closeBtn.textContent = '×';
-        closeBtn.title = `Delete ${b.name}`;
-        closeBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          deleteBoard(b.id);
-        });
-        tabEl.appendChild(closeBtn);
-
-        let tabLpTimer = null;
-        let longPressed = false;
-        tabEl.addEventListener('pointerdown', (e) => {
-          if (e.target === closeBtn) return;
-          longPressed = false;
-          clearTimeout(tabLpTimer);
-          tabLpTimer = setTimeout(() => {
-            longPressed = true;
-            openTabPopup(b, e.clientX, e.clientY);
-          }, 520);
-        });
-        ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => {
-          tabEl.addEventListener(ev, () => clearTimeout(tabLpTimer));
-        });
-        tabEl.addEventListener('contextmenu', (e) => {
-          e.preventDefault();
-          openTabPopup(b, e.clientX, e.clientY);
-        });
-        tabEl.addEventListener('click', (e) => {
-          if (e.target === closeBtn || longPressed) return;
-          switchBoard(b.id);
-        });
-
-        tabsWrap.appendChild(tabEl);
+      window.addEventListener('pointermove', (e) => {
+        if (!dragging || selectedImgId !== item.id) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (Math.hypot(dx, dy) > 6) {
+          moved = true;
+          clearTimeout(pressTimer);
+        }
+        item.x = Math.max(0, origX + dx);
+        item.y = Math.max(0, origY + dy);
+        div.style.left = item.x + 'px';
+        div.style.top = item.y + 'px';
       });
-    }
 
-    function loadBoard(id = activeBoardId) {
-      try {
-        const d = JSON.parse(localStorage.getItem(boardKey(id)) || '{}');
-        return { items: Array.isArray(d.items) ? d.items : [], links: Array.isArray(d.links) ? d.links : [] };
-      } catch (_) { return { items: [], links: [] }; }
-    }
-
-    let boardState = loadBoard(activeBoardId), selectedNodeId = null, resizingNodeId = null;
-    let boardZoom = 1, panX = 0, panY = 0;
-    let pinchStartDist = 0, pinchStartZoom = 1, pinchStartMid = null, pinchStartPan = null;
-    let isPanningBoard = false, panStart = null;
-    const boardViewport = document.getElementById('wrBoardViewport');
-    const boardCanvasEl = document.getElementById('wrBoardCanvas');
-    const nodesLayer = document.getElementById('wrNodesLayer'), linksSvg = document.getElementById('wrLinksSvg');
-    const nodePopup = document.getElementById('wrNodePopup'), canvasPopup = document.getElementById('wrCanvasPopup');
-
-    function applyBoardTransform() {
-      boardZoom = Math.max(0.01, boardZoom);
-      boardCanvasEl.style.transform = `translate(${panX}px, ${panY}px) scale(${boardZoom})`;
-      const gs = Math.max(8, 36 * boardZoom);
-      boardViewport.style.backgroundSize = `${gs}px ${gs}px`;
-      boardViewport.style.backgroundPosition = `${panX}px ${panY}px`;
-    }
-
-    function saveBoard() {
-      try {
-        localStorage.setItem(boardKey(activeBoardId), JSON.stringify(boardState));
-        localStorage.setItem(camKey(activeBoardId), JSON.stringify({ panX, panY, boardZoom }));
-      } catch (_) { setStatus('Storage full — remove old images', 'bg-amber-400'); }
-      const n = boardState.items.length;
-      document.getElementById('dashCountBadge').textContent = n;
-      document.getElementById('dashCountBadge').classList.toggle('hidden', n === 0);
-      document.getElementById('teleCards').textContent = `${n} ITEMS`;
-    }
-    function hasLink(a, b) { return boardState.links.some(l => (l.from === a && l.to === b) || (l.from === b && l.to === a)); }
-    function toggleLink(a, b) {
-      if (a === b) return;
-      if (hasLink(a, b)) boardState.links = boardState.links.filter(l => !((l.from === a && l.to === b) || (l.from === b && l.to === a)));
-      else boardState.links.push({ from: a, to: b });
-      saveBoard(); renderLinks();
-    }
-    function renderLinks() {
-      linksSvg.innerHTML = `<defs><filter id="glow"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>` +
-        boardState.links.map(l => {
-          const a = boardState.items.find(i => i.id === l.from && !i.folderId), b = boardState.items.find(i => i.id === l.to && !i.folderId);
-          if (!a || !b) return '';
-          return `<line x1="${a.x + (a.w||220)/2}" y1="${a.y + (a.h||120)/2}" x2="${b.x + (b.w||220)/2}" y2="${b.y + (b.h||120)/2}" stroke="#fb923c" stroke-width="2.5" stroke-opacity="0.88" filter="url(#glow)" />`;
-        }).join('');
-    }
-    function createBoardItem(opts) {
-      const item = {
-        id: 'n_' + Date.now() + '_' + Math.floor(Math.random() * 999),
-        type: opts.type || 'note', title: opts.title || 'New Note',
-        summary: opts.summary || '', url: opts.url || '', img: opts.img || '',
-        columns: opts.columns || null, rows: opts.rows || null, sortCol: -1, sortAsc: true,
-        x: opts.x != null ? opts.x : (80 - panX) / boardZoom + (boardState.items.length * 24) % 240,
-        y: opts.y != null ? opts.y : (60 - panY) / boardZoom + (boardState.items.length * 24) % 180,
-        w: opts.w || (opts.type === 'text' ? 180 : opts.type === 'folder' ? 190 : opts.type === 'table' ? 420 : 235),
-        h: opts.h || (opts.type === 'text' ? 36 : opts.type === 'folder' ? 105 : opts.type === 'table' ? 240 : 140),
-        folderId: opts.folderId || null
-      };
-      boardState.items.push(item); saveBoard(); renderBoard();
-      return item;
-    }
-    window.sortTableCard = (id, colIdx) => {
-      const item = boardState.items.find(i => i.id === id);
-      if (!item || !Array.isArray(item.rows)) return;
-      if (item.sortCol === colIdx) item.sortAsc = !item.sortAsc; else { item.sortCol = colIdx; item.sortAsc = true; }
-      item.rows.sort((a, b) => {
-        const va = a[colIdx] ?? '', vb = b[colIdx] ?? '';
-        const na = parseFloat(String(va).replace(/[^0-9.-]/g, '')), nb = parseFloat(String(vb).replace(/[^0-9.-]/g, ''));
-        if (!isNaN(na) && !isNaN(nb)) return item.sortAsc ? na - nb : nb - na;
-        return item.sortAsc ? String(va).localeCompare(String(vb)) : String(vb).localeCompare(String(va));
+      window.addEventListener('pointerup', () => {
+        clearTimeout(pressTimer);
+        if (dragging) {
+          dragging = false;
+          saveImages();
+        }
       });
-      saveBoard(); renderBoard();
+
+      logWrap.appendChild(div);
+    });
+  }
+  renderImages();
+
+  function openCanvasMenu(x, y) {
+    imgMenu.classList.remove('open');
+    canvasMenu.style.left = Math.min(x, window.innerWidth - 200) + 'px';
+    canvasMenu.style.top = Math.min(y, window.innerHeight - 80) + 'px';
+    canvasMenu.classList.add('open');
+  }
+
+  function openImgMenu(x, y, item) {
+    canvasMenu.classList.remove('open');
+    selectedImgId = item.id;
+    resizeSlider.value = item.w;
+    imgSizeVal.textContent = item.w;
+    imgMenu.style.left = Math.min(x, window.innerWidth - 200) + 'px';
+    imgMenu.style.top = Math.min(y, window.innerHeight - 130) + 'px';
+    imgMenu.classList.add('open');
+  }
+
+  // Long-press Logistics canvas to import picture
+  let canvasPressTimer = null;
+  logWrap.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.log-img-item')) return;
+    const rect = logWrap.getBoundingClientRect();
+    lastImportCoords = { x: Math.max(16, e.clientX - rect.left), y: Math.max(16, e.clientY - rect.top) };
+    canvasPressTimer = setTimeout(() => openCanvasMenu(e.clientX, e.clientY), 520);
+  });
+  logWrap.addEventListener('pointerup', () => clearTimeout(canvasPressTimer));
+  logWrap.addEventListener('pointermove', () => clearTimeout(canvasPressTimer));
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('.ctx-menu')) {
+      canvasMenu.classList.remove('open');
+      imgMenu.classList.remove('open');
+    }
+  });
+
+  document.getElementById('ctx-import-pic').addEventListener('click', () => {
+    canvasMenu.classList.remove('open');
+    fileInput.click();
+  });
+  document.getElementById('log-quick-import').addEventListener('click', () => fileInput.click());
+
+  fileInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      placedImages.push({
+        id: 'img_' + Date.now(),
+        src: reader.result,
+        x: lastImportCoords.x,
+        y: lastImportCoords.y,
+        w: 220
+      });
+      saveImages();
+      renderImages();
     };
-    function exportTableCsv(item) {
-      if (!item.columns || !item.rows) return;
-      const lines = [item.columns.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')];
-      item.rows.forEach(r => lines.push(r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')));
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
-      a.download = `${(item.title || 'table').replace(/[^a-z0-9]/gi, '_').slice(0, 32)}.csv`; a.click();
-    }
-    function showNodePopup(item, clientX, clientY) {
-      hidePopups();
-      const btns = [];
-      if (selectedNodeId && selectedNodeId !== item.id) btns.push(`<button id="popLinkBtn">${hasLink(selectedNodeId, item.id) ? 'Unlink' : 'Link'}</button>`);
-      else btns.push(`<button id="popStartLinkBtn">Select to Link</button>`);
-      btns.push(`<button id="popResizeBtn">${resizingNodeId === item.id ? 'Done Resize' : 'Resize'}</button>`);
-      btns.push(`<button id="popRenameBtn">Rename</button>`);
-      if (item.type === 'table') btns.push(`<button id="popCsvBtn">CSV</button>`);
-      if (item.type !== 'folder') btns.push(`<button id="popPdfBtn">Save PDF</button>`);
-      btns.push(`<button id="popDelBtn" class="danger">Delete</button>`);
-      nodePopup.innerHTML = btns.join('');
-      nodePopup.style.left = `${Math.min(window.innerWidth - 280, Math.max(8, clientX))}px`;
-      nodePopup.style.top = `${Math.min(window.innerHeight - 60, Math.max(40, clientY - 46))}px`;
-      nodePopup.classList.remove('hidden');
+    reader.readAsDataURL(file);
+    fileInput.value = '';
+  });
 
-      const lb = document.getElementById('popLinkBtn');
-      if (lb) lb.onclick = () => { toggleLink(selectedNodeId, item.id); selectedNodeId = null; hidePopups(); renderBoard(); };
-      const slb = document.getElementById('popStartLinkBtn');
-      if (slb) slb.onclick = () => { selectedNodeId = item.id; hidePopups(); renderBoard(); setStatus('Tap a second card to Link/Unlink', 'bg-orange-400'); };
-      document.getElementById('popResizeBtn').onclick = () => { resizingNodeId = resizingNodeId === item.id ? null : item.id; hidePopups(); renderBoard(); };
-      document.getElementById('popRenameBtn').onclick = () => { hidePopups(); const nt = prompt('Rename item:', item.title); if (nt !== null && nt.trim()) { item.title = nt.trim(); saveBoard(); renderBoard(); } };
-      const cb = document.getElementById('popCsvBtn'); if (cb) cb.onclick = () => { hidePopups(); exportTableCsv(item); };
-      const pb = document.getElementById('popPdfBtn'); if (pb) pb.onclick = () => { hidePopups(); exportItemToPdf(item); };
-      document.getElementById('popDelBtn').onclick = () => {
-        boardState.items = boardState.items.filter(i => i.id !== item.id);
-        boardState.links = boardState.links.filter(l => l.from !== item.id && l.to !== item.id);
-        if (selectedNodeId === item.id) selectedNodeId = null;
-        hidePopups(); saveBoard(); renderBoard();
-      };
-    }
-    function openFolderModal(folder) {
-      document.getElementById('folderModalTitle').textContent = `📁 ${folder.title}`;
-      const inside = boardState.items.filter(i => i.folderId === folder.id);
-      document.getElementById('folderModalItems').innerHTML = inside.length ? inside.map(i => `
-        <div class="dash-card flex items-start justify-between gap-2">
-          <div class="min-w-0">
-            <div class="text-xs font-semibold text-orange-100">${escapeHtml(i.title)}</div>
-            <div class="text-[11px] text-stone-400 line-clamp-2">${escapeHtml(i.summary)}</div>
-            ${i.img ? `<img src="${i.img}" class="mt-1.5 max-h-24 rounded border border-stone-700" />` : ''}
-          </div>
-          <button class="text-[10px] text-amber-300 border border-amber-700/60 px-2 py-1 rounded shrink-0" onclick="window.removeFromFolder('${i.id}')">Remove</button>
-        </div>`).join('') : '<div class="text-xs text-stone-400 text-center py-4">Folder is empty. Drag any item onto this folder.</div>';
-      document.getElementById('folderModal').classList.remove('hidden');
-    }
-    window.removeFromFolder = (id) => { const it = boardState.items.find(i => i.id === id); if (it) { it.folderId = null; it.x = 120; it.y = 60; saveBoard(); renderBoard(); document.getElementById('folderModal').classList.add('hidden'); } };
-    document.getElementById('closeFolderModalBtn').addEventListener('click', () => document.getElementById('folderModal').classList.add('hidden'));
+  resizeSlider.addEventListener('input', () => {
+    const item = placedImages.find(i => i.id === selectedImgId);
+    if (!item) return;
+    item.w = parseInt(resizeSlider.value, 10);
+    imgSizeVal.textContent = item.w;
+    saveImages();
+    renderImages();
+  });
 
-    function renderBoard() {
-      const topItems = boardState.items.filter(i => !i.folderId);
-      nodesLayer.innerHTML = topItems.map(item => {
-        const isSel = selectedNodeId === item.id, isRes = resizingNodeId === item.id;
-        const count = item.type === 'folder' ? boardState.items.filter(c => c.folderId === item.id).length : 0;
-        let inner = '';
-        if (item.type === 'table' && Array.isArray(item.columns) && Array.isArray(item.rows)) {
-          inner = `<div class="wr-table-wrap"><table class="wr-table"><thead><tr>${item.columns.map((c, idx) => `<th onclick="event.stopPropagation();window.sortTableCard('${item.id}',${idx})">${escapeHtml(c)}${item.sortCol===idx?(item.sortAsc?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${item.rows.map(r => `<tr>${item.columns.map((_, ci) => `<td>${escapeHtml(r[ci] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-        } else {
-          inner = `${item.summary ? `<div class="text-[11px] text-stone-300 mt-1 overflow-hidden leading-snug" style="max-height:calc(100% - 56px)">${escapeHtml(item.summary)}</div>` : ''}
-            ${item.img ? `<img src="${item.img}" draggable="false" class="mt-1.5 w-full object-contain rounded border border-orange-950" style="max-height:calc(100% - 52px)" />` : ''}
-            ${item.url ? `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-orange-400 underline block mt-1 truncate">Open Link &nearr;</a>` : ''}`;
-        }
-        if (item.type === 'text') {
-          return `<div class="wr-node wr-text-node ${isSel ? 'selected-node' : ''} ${isRes ? 'resizing-mode' : ''}"
-            data-id="${item.id}" style="left:${item.x}px; top:${item.y}px; width:${item.w}px; height:auto;">
-            <div class="text-sm font-semibold text-orange-100 whitespace-pre-wrap leading-snug" style="text-shadow:0 1px 4px rgba(0,0,0,0.9);">${escapeHtml(item.title)}</div>
-            <div class="wr-resize-handle" data-resize="${item.id}"></div>
-          </div>`;
-        }
-        return `<div class="wr-node ${item.type === 'folder' ? 'wr-folder' : ''} ${isSel ? 'selected-node' : ''} ${isRes ? 'resizing-mode' : ''}"
-          data-id="${item.id}" style="left:${item.x}px; top:${item.y}px; width:${item.w}px; height:${item.h}px;">
-          <div class="flex items-center justify-between gap-1 mb-1 shrink-0"><span class="dash-card-tag">${item.type === 'folder' ? `FOLDER · ${count}` : escapeHtml(item.type)}</span></div>
-          <div class="text-xs font-bold text-orange-50 truncate shrink-0">${item.type === 'folder' ? '📁 ' : ''}${escapeHtml(item.title)}</div>
-          ${inner}
-          <div class="wr-resize-handle" data-resize="${item.id}"></div>
-        </div>`;
-      }).join('');
-      renderLinks(); saveBoard();
-
-      nodesLayer.querySelectorAll('.wr-node').forEach(el => {
-        const id = el.dataset.id, item = boardState.items.find(i => i.id === id);
-        let dragStart = null, moved = false, resizing = false;
-        const rHandle = el.querySelector('.wr-resize-handle');
-        if (rHandle) {
-          rHandle.addEventListener('pointerdown', (e) => { e.stopPropagation(); resizing = true; rHandle.setPointerCapture(e.pointerId); dragStart = { x: e.clientX, y: e.clientY, w: item.w, h: item.h }; });
-          rHandle.addEventListener('pointermove', (e) => {
-            if (!resizing || !dragStart) return;
-            item.w = Math.max(160, dragStart.w + (e.clientX - dragStart.x) / boardZoom); item.h = Math.max(82, dragStart.h + (e.clientY - dragStart.y) / boardZoom);
-            el.style.width = item.w + 'px'; el.style.height = item.h + 'px'; renderLinks();
-          });
-          rHandle.addEventListener('pointerup', () => { resizing = false; dragStart = null; saveBoard(); });
-        }
-        el.addEventListener('pointerdown', (e) => {
-          if (e.target.tagName === 'A' || e.target.tagName === 'TH' || e.target.classList.contains('wr-resize-handle')) return;
-          dragStart = { x: e.clientX, y: e.clientY, ix: item.x, iy: item.y }; moved = false; el.setPointerCapture(e.pointerId);
-        });
-        el.addEventListener('pointermove', (e) => {
-          if (!dragStart || resizing) return;
-          const dx = (e.clientX - dragStart.x) / boardZoom, dy = (e.clientY - dragStart.y) / boardZoom;
-          if (Math.abs(e.clientX - dragStart.x) > 6 || Math.abs(e.clientY - dragStart.y) > 6) moved = true;
-          if (moved) {
-            item.x = dragStart.ix + dx; item.y = dragStart.iy + dy;
-            el.style.left = item.x + 'px'; el.style.top = item.y + 'px'; renderLinks();
-            if (item.type !== 'folder') nodesLayer.querySelectorAll('.wr-folder').forEach(fEl => {
-              const fr = fEl.getBoundingClientRect(); fEl.classList.toggle('folder-drop-target', e.clientX >= fr.left && e.clientX <= fr.right && e.clientY >= fr.top && e.clientY <= fr.bottom);
-            });
-          }
-        });
-        el.addEventListener('pointerup', (e) => {
-          if (!dragStart || resizing) return;
-          if (moved) {
-            if (item.type !== 'folder') nodesLayer.querySelectorAll('.wr-folder').forEach(fEl => {
-              const fr = fEl.getBoundingClientRect(); fEl.classList.remove('folder-drop-target');
-              if (e.clientX >= fr.left && e.clientX <= fr.right && e.clientY >= fr.top && e.clientY <= fr.bottom) { item.folderId = fEl.dataset.id; setStatus(`Moved "${item.title}" into folder`, 'bg-amber-400'); }
-            });
-            saveBoard(); renderBoard();
-          } else {
-            if (item.type === 'folder' && !(selectedNodeId && selectedNodeId !== item.id)) openFolderModal(item);
-            showNodePopup(item, e.clientX, e.clientY);
-          }
-          dragStart = null;
-        });
-      });
-    }
-
-    // Top-Left Tool Strip: Pointer / Draw / Text / Erase / Clear Ink
-    const inkCanvas = document.getElementById('wrInkCanvas'), inkCtx = inkCanvas.getContext('2d');
-    let wrTool = 'pointer', isDrawingInk = false, lastInkPt = null;
-
-    function loadBoardInkAndCam(id) {
-      inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
-      try {
-        const savedInk = localStorage.getItem(inkKey(id));
-        if (savedInk) { const im = new Image(); im.onload = () => inkCtx.drawImage(im, 0, 0); im.src = savedInk; }
-      } catch (_) {}
-      try {
-        const cam = JSON.parse(localStorage.getItem(camKey(id)) || 'null');
-        if (cam) { panX = cam.panX || 0; panY = cam.panY || 0; boardZoom = cam.boardZoom || 1; }
-        else { panX = 0; panY = 0; boardZoom = 1; }
-      } catch (_) { panX = 0; panY = 0; boardZoom = 1; }
-      applyBoardTransform();
-    }
-
-    function switchBoard(newId) {
-      if (!newId || newId === activeBoardId) return;
-      saveBoard();
-      activeBoardId = newId;
-      localStorage.setItem(ACTIVE_BOARD_KEY, activeBoardId);
-      selectedNodeId = null; resizingNodeId = null; hidePopups();
-      boardState = loadBoard(activeBoardId);
-      loadBoardInkAndCam(activeBoardId);
-      renderBoardTabs();
-      renderBoard();
-      const b = boardList.find(x => x.id === activeBoardId);
-      setStatus(`Board: ${b ? b.name : newId}`, 'bg-orange-400');
-    }
-
-    saveBoardsIndex();
-    loadBoardInkAndCam(activeBoardId);
-    renderBoard();
-
-    function setWrTool(mode) {
-      wrTool = mode;
-      document.getElementById('toolPointer').classList.toggle('active-tool', mode === 'pointer');
-      document.getElementById('toolDraw').classList.toggle('active-tool', mode === 'draw');
-      document.getElementById('toolText').classList.toggle('active-tool', mode === 'text');
-      document.getElementById('toolErase').classList.toggle('active-tool', mode === 'erase');
-      inkCanvas.classList.toggle('active-ink', mode === 'draw' || mode === 'erase');
-      boardViewport.style.cursor = mode === 'text' ? 'text' : '';
-    }
-    document.getElementById('toolPointer').onclick = () => setWrTool('pointer');
-    document.getElementById('toolDraw').onclick = () => setWrTool('draw');
-    document.getElementById('toolText').onclick = () => { setWrTool('text'); setStatus('Tap anywhere on the board to place text', 'bg-orange-400'); };
-    document.getElementById('toolErase').onclick = () => setWrTool('erase');
-    document.getElementById('toolClearInk').onclick = () => { inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height); localStorage.removeItem(inkKey(activeBoardId)); setStatus('Ink cleared', 'bg-orange-400'); };
-    function inkPos(e) {
-      const r = inkCanvas.getBoundingClientRect();
-      return { x: (e.clientX - r.left) / boardZoom, y: (e.clientY - r.top) / boardZoom };
-    }
-    inkCanvas.addEventListener('pointerdown', (e) => { if (wrTool === 'pointer') return; isDrawingInk = true; lastInkPt = inkPos(e); inkCanvas.setPointerCapture(e.pointerId); });
-    inkCanvas.addEventListener('pointermove', (e) => {
-      if (!isDrawingInk || !lastInkPt) return;
-      const pt = inkPos(e);
-      inkCtx.save();
-      if (wrTool === 'erase') {
-        inkCtx.globalCompositeOperation = 'destination-out'; inkCtx.lineWidth = 26;
-      } else {
-        inkCtx.globalCompositeOperation = 'source-over'; inkCtx.strokeStyle = '#fb923c'; inkCtx.lineWidth = 3;
-      }
-      inkCtx.lineCap = 'round'; inkCtx.beginPath(); inkCtx.moveTo(lastInkPt.x, lastInkPt.y); inkCtx.lineTo(pt.x, pt.y); inkCtx.stroke();
-      inkCtx.restore(); lastInkPt = pt;
-    });
-    inkCanvas.addEventListener('pointerup', () => {
-      if (isDrawingInk) { isDrawingInk = false; lastInkPt = null; try { localStorage.setItem(inkKey(activeBoardId), inkCanvas.toDataURL('image/png')); } catch (_) {} }
-    });
-
-    // Long-press on empty War Room space -> Paste / Add Text / Folder / Note / Image
-    let lpTimer = null;
-    let pendingPasteCoords = null;
-    let lastPopupScreenX = 0, lastPopupScreenY = 0;
-
-    function pasteTextAt(text, cx, cy) {
-      const isUrl = /^https?:\/\/\S+$/i.test(text);
-      if (isUrl) {
-        createBoardItem({ type: 'intel', title: text.replace(/^https?:\/\//i, '').slice(0, 40), summary: 'Pasted link', url: text, x: cx, y: cy });
-      } else {
-        createBoardItem({ type: 'note', title: text.slice(0, 36), summary: text, x: cx, y: cy });
-      }
-      setStatus('Pasted onto board', 'bg-emerald-400');
-    }
-
-    function openManualPasteBox(cx, cy) {
-      pendingPasteCoords = { cx, cy };
-      hidePopups();
-      canvasPopup.innerHTML = `
-        <div class="flex items-center gap-1.5 p-1">
-          <input id="manualPasteInput" type="text" placeholder="Tap & paste text/link..." class="bg-black/70 border border-orange-700/70 rounded px-2 py-1 text-xs text-white w-44 focus:outline-none" />
-          <button id="manualPasteGo">Drop</button>
-        </div>
-      `;
-      canvasPopup.style.left = `${Math.min(window.innerWidth - 260, Math.max(8, lastPopupScreenX || 40))}px`;
-      canvasPopup.style.top = `${Math.min(window.innerHeight - 70, Math.max(40, lastPopupScreenY || 120))}px`;
-      canvasPopup.classList.remove('hidden');
-
-      const inp = document.getElementById('manualPasteInput');
-      inp.focus();
-      inp.addEventListener('paste', async (e) => {
-        const imgItem = Array.from(e.clipboardData?.items || []).find(i => i.type.startsWith('image/'));
-        if (imgItem) {
-          e.preventDefault();
-          const f = imgItem.getAsFile();
-          if (f) {
-            const dataUrl = await compressImageFile(f);
-            createBoardItem({ type: 'image', title: 'Pasted Image', img: dataUrl, x: cx, y: cy, w: 260, h: 200 });
-            pendingPasteCoords = null;
-            hidePopups();
-            setStatus('Pasted image onto board', 'bg-emerald-400');
-          }
-        }
-      });
-      document.getElementById('manualPasteGo').onclick = () => {
-        const val = inp.value.trim();
-        pendingPasteCoords = null;
-        hidePopups();
-        if (val) pasteTextAt(val, cx, cy);
-      };
-    }
-
-    async function pasteFromClipboardAt(cx, cy) {
-      pendingPasteCoords = { cx, cy };
-      if (navigator.clipboard && navigator.clipboard.read) {
-        try {
-          const items = await navigator.clipboard.read();
-          for (const item of items) {
-            const imgType = item.types.find(t => t.startsWith('image/'));
-            if (imgType) {
-              const blob = await item.getType(imgType);
-              const file = new File([blob], 'pasted-image.png', { type: imgType });
-              const dataUrl = await compressImageFile(file);
-              createBoardItem({ type: 'image', title: 'Pasted Image', img: dataUrl, x: cx, y: cy, w: 260, h: 200 });
-              pendingPasteCoords = null;
-              setStatus('Pasted image onto board', 'bg-emerald-400');
-              return;
-            }
-            if (item.types.includes('text/plain')) {
-              const text = (await (await item.getType('text/plain')).text()).trim();
-              if (text) {
-                pendingPasteCoords = null;
-                pasteTextAt(text, cx, cy);
-                return;
-              }
-            }
-          }
-        } catch (_) {}
-      }
-
-      if (navigator.clipboard && navigator.clipboard.readText) {
-        try {
-          const text = (await navigator.clipboard.readText()).trim();
-          if (text) {
-            pendingPasteCoords = null;
-            pasteTextAt(text, cx, cy);
-            return;
-          }
-        } catch (_) {}
-      }
-
-      openManualPasteBox(cx, cy);
-    }
-
-    // True Midpoint Pinch-to-Zoom (stays centered right between your fingers)
-    boardViewport.addEventListener('touchstart', (e) => {
-      if (e.touches.length === 2) {
-        clearTimeout(lpTimer);
-        isPanningBoard = false;
-        const rect = boardViewport.getBoundingClientRect();
-        pinchStartDist = Math.hypot(
-          e.touches[0].clientX - e.touches[1].clientX,
-          e.touches[0].clientY - e.touches[1].clientY
-        );
-        pinchStartMid = {
-          x: (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left,
-          y: (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top
-        };
-        pinchStartZoom = boardZoom;
-        pinchStartPan = { x: panX, y: panY };
-      }
-    }, { passive: true });
-    boardViewport.addEventListener('touchmove', (e) => {
-      if (e.touches.length === 2 && pinchStartDist > 0) {
-        e.preventDefault();
-        const rect = boardViewport.getBoundingClientRect();
-        const dist = Math.hypot(
-          e.touches[0].clientX - e.touches[1].clientX,
-          e.touches[0].clientY - e.touches[1].clientY
-        );
-        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
-        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
-        const newZoom = Math.max(0.01, pinchStartZoom * (dist / pinchStartDist));
-        const ratio = newZoom / pinchStartZoom;
-        panX = midX - (pinchStartMid.x - pinchStartPan.x) * ratio;
-        panY = midY - (pinchStartMid.y - pinchStartPan.y) * ratio;
-        boardZoom = newZoom;
-        applyBoardTransform();
-      }
-    }, { passive: false });
-    boardViewport.addEventListener('touchend', () => {
-      if (pinchStartDist > 0) { pinchStartDist = 0; saveBoard(); }
-    }, { passive: true });
-
-    function openCanvasMenu(clientX, clientY) {
-      hidePopups();
-      lastPopupScreenX = clientX;
-      lastPopupScreenY = clientY;
-      const rect = boardCanvasEl.getBoundingClientRect();
-      const cx = (clientX - rect.left) / boardZoom, cy = (clientY - rect.top) / boardZoom;
-      pendingPasteCoords = { cx, cy };
-      canvasPopup.innerHTML = `<button id="cpPaste">Paste</button><button id="cpText">+ Add Text</button><button id="cpFolder">+ Add Folder</button><button id="cpNote">+ Add Note</button><button id="cpImg">+ Add Image</button>`;
-      canvasPopup.style.left = `${Math.min(window.innerWidth - 280, Math.max(8, clientX))}px`;
-      canvasPopup.style.top = `${Math.min(window.innerHeight - 60, Math.max(40, clientY))}px`;
-      canvasPopup.classList.remove('hidden');
-      document.getElementById('cpPaste').onclick = () => { hidePopups(); pasteFromClipboardAt(cx, cy); };
-      document.getElementById('cpText').onclick = () => { hidePopups(); pendingPasteCoords = null; const txt = prompt('Enter text:'); if (txt !== null && txt.trim()) createBoardItem({ type: 'text', title: txt.trim(), x: cx, y: cy }); };
-      document.getElementById('cpFolder').onclick = () => { hidePopups(); pendingPasteCoords = null; const n = prompt('Folder name:', 'New Folder'); createBoardItem({ type: 'folder', title: n || 'Folder', x: cx, y: cy }); };
-      document.getElementById('cpNote').onclick = () => { hidePopups(); pendingPasteCoords = null; const t = prompt('Note title:', 'Intel Note'); if (t !== null) { const s = prompt('Details:', ''); createBoardItem({ type: 'note', title: t || 'Note', summary: s || '', x: cx, y: cy }); } };
-      document.getElementById('cpImg').onclick = () => { hidePopups(); document.getElementById('addImageInput').click(); };
-    }
-    boardViewport.addEventListener('pointerdown', (e) => {
-      if (wrTool === 'text') {
-        if (e.target.closest('#wrToolStrip')) return;
-        e.preventDefault();
-        const rect = boardCanvasEl.getBoundingClientRect();
-        const cx = (e.clientX - rect.left) / boardZoom;
-        const cy = (e.clientY - rect.top) / boardZoom;
-        const txt = prompt('Enter text:');
-        if (txt !== null && txt.trim()) {
-          createBoardItem({ type: 'text', title: txt.trim(), x: cx, y: cy });
-        }
-        setWrTool('pointer');
-        return;
-      }
-      if (wrTool !== 'pointer' || e.target.closest('.wr-node') || e.target.closest('#wrToolStrip')) return;
-      hidePopups(); selectedNodeId = null; renderBoard();
-      clearTimeout(lpTimer); lpTimer = setTimeout(() => openCanvasMenu(e.clientX, e.clientY), 550);
-      isPanningBoard = true;
-      panStart = { x: e.clientX, y: e.clientY, px: panX, py: panY };
-    });
-    boardViewport.addEventListener('pointermove', (e) => {
-      if (!isPanningBoard || !panStart || pinchStartDist > 0) return;
-      const dx = e.clientX - panStart.x, dy = e.clientY - panStart.y;
-      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) clearTimeout(lpTimer);
-      panX = panStart.px + dx;
-      panY = panStart.py + dy;
-      applyBoardTransform();
-    });
-    ['pointerup','pointercancel'].forEach(ev => boardViewport.addEventListener(ev, () => {
-      clearTimeout(lpTimer);
-      if (isPanningBoard) saveBoard();
-      isPanningBoard = false; panStart = null;
-    }));
-    boardViewport.addEventListener('contextmenu', (e) => { if (!e.target.closest('.wr-node')) { e.preventDefault(); openCanvasMenu(e.clientX, e.clientY); } });
-
-    function compressImageFile(file) {
-      return new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          const img = new Image();
-          img.onload = () => {
-            const maxW = 680, scale = Math.min(1, maxW / img.width);
-            const c = document.createElement('canvas'); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-            resolve(c.toDataURL('image/jpeg', 0.72));
-          };
-          img.src = ev.target.result;
-        };
-        reader.readAsDataURL(file);
-      });
-    }
-    boardViewport.addEventListener('dragover', (e) => { e.preventDefault(); boardViewport.classList.add('drop-hover'); });
-    boardViewport.addEventListener('dragleave', () => boardViewport.classList.remove('drop-hover'));
-    boardViewport.addEventListener('drop', async (e) => {
-      e.preventDefault(); boardViewport.classList.remove('drop-hover');
-      const rect = boardCanvasEl.getBoundingClientRect();
-      const x = (e.clientX - rect.left) / boardZoom - 80, y = (e.clientY - rect.top) / boardZoom - 40;
-      for (const f of e.dataTransfer.files) if (f.type.startsWith('image/')) createBoardItem({ type: 'image', title: f.name.replace(/\.[^.]+$/, ''), img: await compressImageFile(f), x, y, w: 260, h: 200 });
-    });
-    window.addEventListener('paste', async (e) => {
-      if (document.getElementById('atlasDashboard').classList.contains('hidden-dash')) return;
-      if (e.target && e.target.id === 'manualPasteInput') return;
-      const coords = pendingPasteCoords;
-      pendingPasteCoords = null;
-      const items = Array.from((e.clipboardData && e.clipboardData.items) || []);
-      let handled = false;
-      for (const it of items) {
-        if (it.type.startsWith('image/')) {
-          const f = it.getAsFile();
-          if (f) {
-            createBoardItem({
-              type: 'image',
-              title: 'Pasted Screenshot',
-              img: await compressImageFile(f),
-              x: coords ? coords.cx : undefined,
-              y: coords ? coords.cy : undefined,
-              w: 260,
-              h: 200
-            });
-            handled = true;
-          }
-        }
-      }
-      if (!handled && coords && e.clipboardData) {
-        const text = (e.clipboardData.getData('text/plain') || '').trim();
-        if (text) pasteTextAt(text, coords.cx, coords.cy);
-      }
-    });
-    document.getElementById('addImageInput').addEventListener('change', async (e) => {
-      const f = e.target.files[0];
-      if (!f) return;
-      const coords = pendingPasteCoords;
-      pendingPasteCoords = null;
-      createBoardItem({
-        type: 'image',
-        title: f.name.replace(/\.[^.]+$/, ''),
-        img: await compressImageFile(f),
-        x: coords ? coords.cx : undefined,
-        y: coords ? coords.cy : undefined,
-        w: 260,
-        h: 200
-      });
-    });
-    document.getElementById('addNoteBtn').addEventListener('click', () => { const t = prompt('Note title:', 'Intel Note'); if (t !== null) { const s = prompt('Details:', ''); createBoardItem({ type: 'note', title: t || 'Note', summary: s || '' }); } });
-    document.getElementById('addFolderBtn').addEventListener('click', () => { const n = prompt('Folder name:', 'New Folder'); if (n !== null) createBoardItem({ type: 'folder', title: n || 'Folder' }); });
-    document.getElementById('dashClearBtn').addEventListener('click', () => { if (confirm('Clear all items and links on this board?')) { boardState = { items: [], links: [] }; saveBoard(); renderBoard(); } });
-
-    // 5. SCIENTIFIC PAPER SEARCH + jsPDF BRIEF
-    async function findScientificPaper(query) {
-      let paper = null;
-      try {
-        const res = await fetch(`https://export.arxiv.org/api/query?search_query=all:${encodeURIComponent(query)}&max_results=1`);
-        if (res.ok) {
-          const entry = new DOMParser().parseFromString(await res.text(), 'text/xml').querySelector('entry');
-          if (entry) {
-            const id = (entry.querySelector('id')?.textContent || '').trim();
-            paper = { title: (entry.querySelector('title')?.textContent || '').replace(/\s+/g, ' ').trim(), summary: (entry.querySelector('summary')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 320), url: id, pdfUrl: id.replace('/abs/', '/pdf/') + '.pdf' };
-          }
-        }
-      } catch (_) {}
-      if (!paper) {
-        try {
-          const res = await fetch(`https://api.openalex.org/works?search=${encodeURIComponent(query)}&per-page=1`);
-          if (res.ok) { const w = (await res.json()).results?.[0]; if (w) paper = { title: w.display_name, summary: `${w.publication_year || ''} · OpenAlex indexed paper.`, url: w.doi || w.id, pdfUrl: w.open_access?.oa_url || '' }; }
-        } catch (_) {}
-      }
-      if (!paper) return { error: 'No matching paper found.' };
-      let thumb = '';
-      if (paper.pdfUrl && window.pdfjsLib) {
-        try {
-          const pdf = await pdfjsLib.getDocument(paper.pdfUrl).promise, page = await pdf.getPage(1), vp = page.getViewport({ scale: 0.75 });
-          const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
-          await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; thumb = c.toDataURL('image/jpeg', 0.72);
-        } catch (_) {}
-      }
-      createBoardItem({ type: 'paper', title: paper.title, summary: paper.summary, url: paper.url, img: thumb, w: 265, h: thumb ? 270 : 170 });
-      setDashboardOpen(true);
-      return { ok: true, title: paper.title, url: paper.url };
-    }
-    function exportItemToPdf(item) {
-      if (!window.jspdf) return;
-      const doc = new jspdf.jsPDF();
-      doc.setFontSize(14); doc.text(doc.splitTextToSize(item.title || 'Atlas Brief', 180), 15, 20);
-      doc.setFontSize(10);
-      if (item.type === 'table' && Array.isArray(item.columns) && Array.isArray(item.rows)) {
-        let y = 34;
-        doc.text(item.columns.join(' | ').slice(0, 105), 15, y); y += 7;
-        item.rows.slice(0, 32).forEach(r => { doc.text(r.join(' | ').slice(0, 105), 15, y); y += 6; });
-      } else {
-        doc.text(doc.splitTextToSize(item.summary || '', 180), 15, 36);
-        if (item.url) doc.text(`Source: ${item.url}`, 15, 110);
-        if (item.img) try { doc.addImage(item.img, 'JPEG', 15, 120, 120, 140); } catch (_) {}
-      }
-      doc.save(`${(item.title || 'atlas-brief').replace(/[^a-z0-9]/gi, '_').slice(0, 32)}.pdf`);
-    }
-
-    // 6. GOOGLE CALENDAR OAUTH 2.0
-    let gcalAccessToken = null;
-    document.getElementById('connectCalBtn').addEventListener('click', () => {
-      const clientId = localStorage.getItem('gcal_client_id') || '';
-      if (!clientId) { keyModal.classList.remove('hidden'); return; }
-      google.accounts.oauth2.initTokenClient({
-        client_id: clientId, scope: 'https://www.googleapis.com/auth/calendar.events',
-        callback: (r) => { if (r.access_token) { gcalAccessToken = r.access_token; document.getElementById('calIntelStatus').textContent = 'Connected! Voice calendar active.'; document.getElementById('teleCal').textContent = 'CAL: LIVE'; setStatus('Calendar Connected', 'bg-emerald-400'); } }
-      }).requestAccessToken({ prompt: 'consent' });
-    });
-    async function addGoogleCalendarEvent({ summary, startIso, endIso, location, description }) {
-      if (!gcalAccessToken) return { error: 'Calendar not connected.' };
-      const res = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events', {
-        method: 'POST', headers: { Authorization: `Bearer ${gcalAccessToken}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ summary, location: location || '', description: description || 'Added by Atlas Live', start: { dateTime: startIso }, end: { dateTime: endIso || new Date(new Date(startIso).getTime() + 3600000).toISOString() } })
-      });
-      return res.ok ? { ok: true, summary } : { error: 'Failed to save event.' };
-    }
-
-    // 7. UI NAVIGATION & BACKUP
-    const dashEl = document.getElementById('atlasDashboard');
-    function setDashboardOpen(open) { dashEl.classList.toggle('hidden-dash', !open); if (open && !document.getElementById('tab-repeaters').classList.contains('hidden')) ensureRepeatersLoaded().then(() => setTimeout(() => leafletMap && leafletMap.invalidateSize(), 100)); }
-    document.getElementById('dashBtn').addEventListener('click', () => setDashboardOpen(dashEl.classList.contains('hidden-dash')));
-    document.getElementById('dashCloseBtn').addEventListener('click', () => setDashboardOpen(false));
-    document.querySelectorAll('.wr-tab').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.wr-tab').forEach(b => b.classList.remove('active')); btn.classList.add('active');
-        ['board','repeaters','scripts','intel'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== btn.dataset.tab));
-        if (btn.dataset.tab === 'repeaters') ensureRepeatersLoaded().then(() => { initLeafletRepeaterMap(); setTimeout(() => leafletMap && leafletMap.invalidateSize(), 120); });
-      });
-    });
-    document.querySelectorAll('.scene-btn').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const s = btn.dataset.scene; setDashboardOpen(false);
-        if (s === 'infrastructure') { await setLayerState('satellite', true); await setLayerState('us_roads', true); await setLayerState('ham_repeaters', true); }
-        else if (s === 'world_watch') { await setLayerState('night', true); await setLayerState('earthquakes', true); }
-        else if (s === 'sc_ham') { await setLayerState('us_roads', true); await setLayerState('ham_repeaters', true); showPlaceOnGlobe('SC Repeater Corridor', 32.78, -80.25, 'Monitoring Charleston, Summerville, White Hall & Ridgeland repeaters.', 350000); }
-        else { await setLayerState('satellite', true); await setLayerState('us_roads', false); await setLayerState('ham_repeaters', false); await setLayerState('earthquakes', false); viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(-79.93, 32.78, 12000000), duration: 1.4 }); }
-      });
-    });
-    document.getElementById('dashExportBtn').addEventListener('click', () => {
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(boardState, null, 2)], { type: 'application/json' }));
-      a.download = `atlas-v35-${activeBoardId}-${new Date().toISOString().slice(0, 10)}.json`; a.click();
-    });
-    document.getElementById('dashImportInput').addEventListener('change', (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      const r = new FileReader(); r.onload = (ev) => { try { const d = JSON.parse(ev.target.result); if (Array.isArray(d.items)) { boardState = { items: d.items, links: Array.isArray(d.links) ? d.links : [] }; saveBoard(); renderBoard(); } } catch (_) {} };
-      r.readAsText(f);
-    });
-    document.getElementById('layersBtn').addEventListener('click', () => document.getElementById('layersPanel').classList.toggle('hidden'));
-    document.getElementById('viewBtn').addEventListener('click', () => { mapMode = mapMode === 'satellite' ? 'terrain' : mapMode === 'terrain' ? 'night' : 'satellite'; switchBaseImagery(); });
-    document.getElementById('toggleRepeaters').addEventListener('change', (e) => setLayerState('ham_repeaters', e.target.checked));
-    document.getElementById('toggleUSRoads').addEventListener('change', (e) => setLayerState('us_roads', e.target.checked));
-    document.getElementById('toggleTicker').addEventListener('change', (e) => { const p = getTickerPrefs(); p.enabled = e.target.checked; saveTickerPrefs(p); if (p.enabled) refreshTickerData(); });
-    document.getElementById('toggleQuakes').addEventListener('change', (e) => setLayerState('earthquakes', e.target.checked));
-    document.getElementById('toggleBorders').addEventListener('change', (e) => setLayerState('borders', e.target.checked));
-    document.getElementById('toggleUSStates').addEventListener('change', (e) => setLayerState('us_states', e.target.checked));
-    document.getElementById('closeCard').addEventListener('click', () => document.getElementById('infoCard').classList.add('opacity-0', 'translate-y-4', 'pointer-events-none'));
-    document.getElementById('resetBtn').addEventListener('click', () => viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(-79.93, 32.78, 12000000), duration: 1.4 }));
-
-    const keyModal = document.getElementById('keyModal');
-    function getApiKey() { return localStorage.getItem('gemini_api_key') || ''; }
-    document.getElementById('keyBtn').addEventListener('click', () => {
-      document.getElementById('apiKeyInput').value = getApiKey();
-      document.getElementById('finnhubKeyInput').value = localStorage.getItem('finnhub_api_key') || '';
-      document.getElementById('gcalClientIdInput').value = localStorage.getItem('gcal_client_id') || '';
-      keyModal.classList.remove('hidden');
-    });
-    document.getElementById('cancelKeyBtn').addEventListener('click', () => keyModal.classList.add('hidden'));
-    document.getElementById('saveKeyBtn').addEventListener('click', () => {
-      localStorage.setItem('gemini_api_key', document.getElementById('apiKeyInput').value.trim());
-      localStorage.setItem('finnhub_api_key', document.getElementById('finnhubKeyInput').value.trim());
-      localStorage.setItem('gcal_client_id', document.getElementById('gcalClientIdInput').value.trim());
-      keyModal.classList.add('hidden'); refreshTickerData();
-      setStatus(getApiKey() ? 'Ready — Tap Atlas to talk' : 'Enter Gemini API key', getApiKey() ? 'bg-emerald-400' : 'bg-slate-400');
-    });
-    if (getApiKey()) setStatus('Ready — Tap Atlas to talk', 'bg-emerald-400');
-
-    // 8. AVATAR (fixed resize) + GEMINI LIVE API
-    const avatarEl = document.getElementById('atlasAvatar'), homeDockEl = document.getElementById('atlasHomeDock');
-    let avatarPos = 'right', avatarScale = parseFloat(localStorage.getItem('atlas_scale') || '1.0'), isSessionActive = false;
-    function setAvatarScale(v) {
-      avatarScale = Math.max(0.4, Math.min(2.4, Number(v) || 1));
-      localStorage.setItem('atlas_scale', String(avatarScale));
-      avatarEl.style.setProperty('--atlas-scale', String(avatarScale));
-      setStatus(`Atlas scale: ${avatarScale.toFixed(2)}x`, 'bg-emerald-400');
-    }
-    setAvatarScale(avatarScale);
-    function setAvatarPosition(pos) {
-      const p = String(pos || 'right').toLowerCase().replace(/\s+/g, '-');
-      avatarPos = p === 'hide' ? 'home' : p;
-      avatarEl.className = `pos-${avatarPos}` + (isSessionActive ? ' live-active' : '');
-      homeDockEl.classList.toggle('visible', avatarPos === 'home');
-    }
-    homeDockEl.addEventListener('click', () => setAvatarPosition('right'));
-
-    let ws = null, micStream = null, inputCtx = null, processor = null, outputCtx = null, nextPlayTime = 0, activeSources = [];
-    function clearOutputAudio() { activeSources.forEach(s => { try { s.stop(); } catch (_) {} }); activeSources = []; if (outputCtx) nextPlayTime = outputCtx.currentTime; }
-    document.getElementById('stopAudioBtn').addEventListener('click', clearOutputAudio);
-    function ab2b64(buf) { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.byteLength; i++) s += String.fromCharCode(b[i]); return btoa(s); }
-    function b642i16(b64) { const bin = atob(b64), b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return new Int16Array(b.buffer); }
-    function f32to16k(f32, sr) { const r = sr / 16000, len = Math.round(f32.length / r), res = new Int16Array(len); for (let i = 0; i < len; i++) { const s = Math.max(-1, Math.min(1, f32[Math.floor(i * r)] || 0)); res[i] = s < 0 ? s * 0x8000 : s * 0x7FFF; } return res.buffer; }
-    function playPCM24k(b64) {
-      if (!outputCtx) outputCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
-      if (outputCtx.state === 'suspended') outputCtx.resume();
-      const i16 = b642i16(b64), f32 = new Float32Array(i16.length); for (let i = 0; i < i16.length; i++) f32[i] = i16[i] / 32768;
-      const buf = outputCtx.createBuffer(1, f32.length, 24000); buf.getChannelData(0).set(f32);
-      const src = outputCtx.createBufferSource(); src.buffer = buf; src.connect(outputCtx.destination);
-      const startAt = Math.max(outputCtx.currentTime, nextPlayTime); src.start(startAt); nextPlayTime = startAt + buf.duration;
-      activeSources.push(src); src.onended = () => { activeSources = activeSources.filter(s => s !== src); };
-    }
-    async function startLiveSession() {
-      const apiKey = getApiKey(); if (!apiKey) { keyModal.classList.remove('hidden'); return; }
-      setStatus('Connecting...', 'bg-amber-400 animate-pulse');
-      outputCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 }); await outputCtx.resume(); nextPlayTime = outputCtx.currentTime;
-      ws = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`);
-      ws.onopen = async () => {
-        isSessionActive = true; avatarEl.classList.add('live-active');
-        ws.send(JSON.stringify({
-          setup: {
-            model: "models/gemini-live-1",
-            generationConfig: { responseModalities: ["AUDIO"] },
-            systemInstruction: { parts: [{ text: "You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. When asked to build a table, comparison, or structured dataset list, ALWAYS use create_table_card with columns and rows. When asked to resize yourself, call control_avatar with a numeric scale (e.g. 0.6 smaller, 1.5 bigger, 1.0 default). Use find_scientific_paper to locate papers and render Page 1 onto the War Room Board." }] },
-            tools: [{ googleSearch: {} }, { functionDeclarations: [
-              { name: "fly_to_place", parameters: { type: "OBJECT", properties: { name: { type: "STRING" }, lat: { type: "NUMBER" }, lng: { type: "NUMBER" }, summary: { type: "STRING" } }, required: ["name", "lat", "lng"] } },
-              { name: "toggle_layer", parameters: { type: "OBJECT", properties: { layer: { type: "STRING" }, enabled: { type: "BOOLEAN" } }, required: ["layer", "enabled"] } },
-              { name: "control_avatar", parameters: { type: "OBJECT", properties: { position: { type: "STRING" }, scale: { type: "NUMBER" } } } },
-              { name: "control_ticker", parameters: { type: "OBJECT", properties: { enabled: { type: "BOOLEAN" }, showNews: { type: "BOOLEAN" }, showSports: { type: "BOOLEAN" }, showStocks: { type: "BOOLEAN" } } } },
-              { name: "create_table_card", description: "Create a sortable spreadsheet-style table card on the War Room Board.", parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, columns: { type: "ARRAY", items: { type: "STRING" } }, rows: { type: "ARRAY", items: { type: "ARRAY", items: { type: "STRING" } } } }, required: ["title", "columns", "rows"] } },
-              { name: "find_scientific_paper", description: "Search arXiv/OpenAlex for a scientific paper and pin its link + Page 1 screenshot to the War Room.", parameters: { type: "OBJECT", properties: { query: { type: "STRING" } }, required: ["query"] } },
-              { name: "add_calendar_event", parameters: { type: "OBJECT", properties: { summary: { type: "STRING" }, startIso: { type: "STRING" } }, required: ["summary", "startIso"] } },
-              { name: "add_dashboard_card", parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, summary: { type: "STRING" }, url: { type: "STRING" } }, required: ["title", "summary"] } }
-            ]}]
-          }
-        }));
-        try {
-          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          inputCtx = new (window.AudioContext || window.webkitAudioContext)();
-          const source = inputCtx.createMediaStreamSource(micStream); processor = inputCtx.createScriptProcessor(4096, 1, 1);
-          source.connect(processor); processor.connect(inputCtx.destination);
-          processor.onaudioprocess = (e) => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ realtimeInput: { audio: { data: ab2b64(f32to16k(e.inputBuffer.getChannelData(0), inputCtx.sampleRate)), mimeType: "audio/pcm;rate=16000" } } })); };
-          setStatus('Atlas v35 — Listening', 'bg-emerald-400 animate-pulse');
-        } catch (_) { setStatus('Mic permission denied', 'bg-rose-500'); endLiveSession(); }
-      };
-      ws.onmessage = async (event) => {
-        let data; try { data = JSON.parse(event.data instanceof Blob ? await event.data.text() : event.data); } catch (_) { return; }
-        if (data.serverContent?.interrupted) clearOutputAudio();
-        if (data.serverContent?.modelTurn?.parts) for (const p of data.serverContent.modelTurn.parts) if (p.inlineData?.data) playPCM24k(p.inlineData.data);
-        if (data.toolCall?.functionCalls) {
-          const responses = [];
-          for (const fc of data.toolCall.functionCalls) {
-            const a = fc.args || {};
-            if (fc.name === 'fly_to_place') { showPlaceOnGlobe(a.name, a.lat, a.lng, a.summary); responses.push({ id: fc.id, name: fc.name, response: { result: 'Done' } }); }
-            else if (fc.name === 'toggle_layer') { await setLayerState(a.layer, a.enabled); responses.push({ id: fc.id, name: fc.name, response: { result: 'Done' } }); }
-            else if (fc.name === 'control_avatar') { if (a.position) setAvatarPosition(a.position); if (a.scale != null) setAvatarScale(a.scale); responses.push({ id: fc.id, name: fc.name, response: { result: `Updated position=${avatarPos}, scale=${avatarScale.toFixed(2)}` } }); }
-            else if (fc.name === 'control_ticker') { const p = getTickerPrefs(); Object.assign(p, a); saveTickerPrefs(p); await refreshTickerData(); responses.push({ id: fc.id, name: fc.name, response: { result: 'Ticker updated' } }); }
-            else if (fc.name === 'create_table_card') { createBoardItem({ type: 'table', title: a.title, columns: a.columns || [], rows: a.rows || [] }); setDashboardOpen(true); responses.push({ id: fc.id, name: fc.name, response: { result: `Created table "${a.title}" on War Room Board.` } }); }
-            else if (fc.name === 'find_scientific_paper') { const r = await findScientificPaper(a.query); responses.push({ id: fc.id, name: fc.name, response: { result: r.ok ? `Pinned "${r.title}" to War Room.` : r.error } }); }
-            else if (fc.name === 'add_calendar_event') { const r = await addGoogleCalendarEvent(a); responses.push({ id: fc.id, name: fc.name, response: { result: r.ok ? 'Added' : r.error } }); }
-            else if (fc.name === 'add_dashboard_card') { createBoardItem({ type: 'intel', title: a.title, summary: a.summary, url: a.url || '' }); setDashboardOpen(true); responses.push({ id: fc.id, name: fc.name, response: { result: 'Pinned' } }); }
-          }
-          if (responses.length && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
-        }
-      };
-      ws.onclose = () => endLiveSession();
-    }
-    function endLiveSession() {
-      isSessionActive = false; clearOutputAudio();
-      if (processor) { processor.disconnect(); processor = null; }
-      if (inputCtx) { inputCtx.close(); inputCtx = null; }
-      if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
-      if (ws) { try { ws.close(); } catch (_) {} ws = null; }
-      avatarEl.classList.remove('live-active');
-      setStatus(getApiKey() ? 'Ready — Tap Atlas to talk' : 'Tap Key to connect', getApiKey() ? 'bg-emerald-400' : 'bg-slate-400');
-    }
-    avatarEl.addEventListener('click', () => isSessionActive ? endLiveSession() : startLiveSession());
-    if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { scope: './' }));
-  </script>
+  document.getElementById('ctx-delete-img').addEventListener('click', () => {
+    placedImages = placedImages.filter(i => i.id !== selectedImgId);
+    selectedImgId = null;
+    imgMenu.classList.remove('open');
+    saveImages();
+    renderImages();
+  });
+})();
+</script>
 </body>
 </html>
