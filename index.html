@@ -367,7 +367,7 @@
     <!-- TAB: FREE-FORM BOARD CANVAS -->
     <div id="tab-board" class="flex-1 flex flex-col min-h-0 overflow-hidden relative">
       <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 border-b border-orange-950/80 bg-[#0d0908]/90 shrink-0">
-        <div class="text-[10px] text-stone-400 w-full">Drag blank space to roam · Pinch to zoom · Top-left tools: <b>Draw / Text / Erase</b> · Long-press blank space for <b>Add Folder</b> · Long-press tab to <b>Rename</b></div>
+        <div class="text-[10px] text-stone-400 w-full">Drag blank space to roam · Pinch to zoom · Top-left tools: <b>Draw / Text / Erase</b> · Long-press blank space for <b>Paste / Folder</b> · Long-press tab to <b>Rename</b></div>
         <div class="flex items-center gap-1.5 flex-wrap w-full">
           <button id="addNoteBtn" class="text-[10px] text-orange-100 bg-orange-900/40 hover:bg-orange-800/60 px-2.5 py-1 rounded border border-orange-700/60">+ Note</button>
           <button id="addFolderBtn" class="text-[10px] text-amber-200 bg-amber-900/35 hover:bg-amber-800/55 px-2.5 py-1 rounded border border-amber-600/60">+ Folder</button>
@@ -1184,8 +1184,99 @@
       if (isDrawingInk) { isDrawingInk = false; lastInkPt = null; try { localStorage.setItem(inkKey(activeBoardId), inkCanvas.toDataURL('image/png')); } catch (_) {} }
     });
 
-    // Long-press on empty War Room space -> Add Text / Folder / Note / Image
+    // Long-press on empty War Room space -> Paste / Add Text / Folder / Note / Image
     let lpTimer = null;
+    let pendingPasteCoords = null;
+    let lastPopupScreenX = 0, lastPopupScreenY = 0;
+
+    function pasteTextAt(text, cx, cy) {
+      const isUrl = /^https?:\/\/\S+$/i.test(text);
+      if (isUrl) {
+        createBoardItem({ type: 'intel', title: text.replace(/^https?:\/\//i, '').slice(0, 40), summary: 'Pasted link', url: text, x: cx, y: cy });
+      } else {
+        createBoardItem({ type: 'note', title: text.slice(0, 36), summary: text, x: cx, y: cy });
+      }
+      setStatus('Pasted onto board', 'bg-emerald-400');
+    }
+
+    function openManualPasteBox(cx, cy) {
+      pendingPasteCoords = { cx, cy };
+      hidePopups();
+      canvasPopup.innerHTML = `
+        <div class="flex items-center gap-1.5 p-1">
+          <input id="manualPasteInput" type="text" placeholder="Tap & paste text/link..." class="bg-black/70 border border-orange-700/70 rounded px-2 py-1 text-xs text-white w-44 focus:outline-none" />
+          <button id="manualPasteGo">Drop</button>
+        </div>
+      `;
+      canvasPopup.style.left = `${Math.min(window.innerWidth - 260, Math.max(8, lastPopupScreenX || 40))}px`;
+      canvasPopup.style.top = `${Math.min(window.innerHeight - 70, Math.max(40, lastPopupScreenY || 120))}px`;
+      canvasPopup.classList.remove('hidden');
+
+      const inp = document.getElementById('manualPasteInput');
+      inp.focus();
+      inp.addEventListener('paste', async (e) => {
+        const imgItem = Array.from(e.clipboardData?.items || []).find(i => i.type.startsWith('image/'));
+        if (imgItem) {
+          e.preventDefault();
+          const f = imgItem.getAsFile();
+          if (f) {
+            const dataUrl = await compressImageFile(f);
+            createBoardItem({ type: 'image', title: 'Pasted Image', img: dataUrl, x: cx, y: cy, w: 260, h: 200 });
+            pendingPasteCoords = null;
+            hidePopups();
+            setStatus('Pasted image onto board', 'bg-emerald-400');
+          }
+        }
+      });
+      document.getElementById('manualPasteGo').onclick = () => {
+        const val = inp.value.trim();
+        pendingPasteCoords = null;
+        hidePopups();
+        if (val) pasteTextAt(val, cx, cy);
+      };
+    }
+
+    async function pasteFromClipboardAt(cx, cy) {
+      pendingPasteCoords = { cx, cy };
+      if (navigator.clipboard && navigator.clipboard.read) {
+        try {
+          const items = await navigator.clipboard.read();
+          for (const item of items) {
+            const imgType = item.types.find(t => t.startsWith('image/'));
+            if (imgType) {
+              const blob = await item.getType(imgType);
+              const file = new File([blob], 'pasted-image.png', { type: imgType });
+              const dataUrl = await compressImageFile(file);
+              createBoardItem({ type: 'image', title: 'Pasted Image', img: dataUrl, x: cx, y: cy, w: 260, h: 200 });
+              pendingPasteCoords = null;
+              setStatus('Pasted image onto board', 'bg-emerald-400');
+              return;
+            }
+            if (item.types.includes('text/plain')) {
+              const text = (await (await item.getType('text/plain')).text()).trim();
+              if (text) {
+                pendingPasteCoords = null;
+                pasteTextAt(text, cx, cy);
+                return;
+              }
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        try {
+          const text = (await navigator.clipboard.readText()).trim();
+          if (text) {
+            pendingPasteCoords = null;
+            pasteTextAt(text, cx, cy);
+            return;
+          }
+        } catch (_) {}
+      }
+
+      openManualPasteBox(cx, cy);
+    }
 
     // True Midpoint Pinch-to-Zoom (stays centered right between your fingers)
     boardViewport.addEventListener('touchstart', (e) => {
@@ -1229,15 +1320,19 @@
 
     function openCanvasMenu(clientX, clientY) {
       hidePopups();
+      lastPopupScreenX = clientX;
+      lastPopupScreenY = clientY;
       const rect = boardCanvasEl.getBoundingClientRect();
       const cx = (clientX - rect.left) / boardZoom, cy = (clientY - rect.top) / boardZoom;
-      canvasPopup.innerHTML = `<button id="cpText">+ Add Text</button><button id="cpFolder">+ Add Folder</button><button id="cpNote">+ Add Note</button><button id="cpImg">+ Add Image</button>`;
-      canvasPopup.style.left = `${Math.min(window.innerWidth - 250, Math.max(8, clientX))}px`;
+      pendingPasteCoords = { cx, cy };
+      canvasPopup.innerHTML = `<button id="cpPaste">Paste</button><button id="cpText">+ Add Text</button><button id="cpFolder">+ Add Folder</button><button id="cpNote">+ Add Note</button><button id="cpImg">+ Add Image</button>`;
+      canvasPopup.style.left = `${Math.min(window.innerWidth - 280, Math.max(8, clientX))}px`;
       canvasPopup.style.top = `${Math.min(window.innerHeight - 60, Math.max(40, clientY))}px`;
       canvasPopup.classList.remove('hidden');
-      document.getElementById('cpText').onclick = () => { hidePopups(); const txt = prompt('Enter text:'); if (txt !== null && txt.trim()) createBoardItem({ type: 'text', title: txt.trim(), x: cx, y: cy }); };
-      document.getElementById('cpFolder').onclick = () => { hidePopups(); const n = prompt('Folder name:', 'New Folder'); createBoardItem({ type: 'folder', title: n || 'Folder', x: cx, y: cy }); };
-      document.getElementById('cpNote').onclick = () => { hidePopups(); const t = prompt('Note title:', 'Intel Note'); if (t !== null) { const s = prompt('Details:', ''); createBoardItem({ type: 'note', title: t || 'Note', summary: s || '', x: cx, y: cy }); } };
+      document.getElementById('cpPaste').onclick = () => { hidePopups(); pasteFromClipboardAt(cx, cy); };
+      document.getElementById('cpText').onclick = () => { hidePopups(); pendingPasteCoords = null; const txt = prompt('Enter text:'); if (txt !== null && txt.trim()) createBoardItem({ type: 'text', title: txt.trim(), x: cx, y: cy }); };
+      document.getElementById('cpFolder').onclick = () => { hidePopups(); pendingPasteCoords = null; const n = prompt('Folder name:', 'New Folder'); createBoardItem({ type: 'folder', title: n || 'Folder', x: cx, y: cy }); };
+      document.getElementById('cpNote').onclick = () => { hidePopups(); pendingPasteCoords = null; const t = prompt('Note title:', 'Intel Note'); if (t !== null) { const s = prompt('Details:', ''); createBoardItem({ type: 'note', title: t || 'Note', summary: s || '', x: cx, y: cy }); } };
       document.getElementById('cpImg').onclick = () => { hidePopups(); document.getElementById('addImageInput').click(); };
     }
     boardViewport.addEventListener('pointerdown', (e) => {
@@ -1301,9 +1396,48 @@
     });
     window.addEventListener('paste', async (e) => {
       if (document.getElementById('atlasDashboard').classList.contains('hidden-dash')) return;
-      for (const it of (e.clipboardData && e.clipboardData.items) || []) if (it.type.startsWith('image/')) { const f = it.getAsFile(); if (f) createBoardItem({ type: 'image', title: 'Pasted Screenshot', img: await compressImageFile(f), w: 260, h: 200 }); }
+      if (e.target && e.target.id === 'manualPasteInput') return;
+      const coords = pendingPasteCoords;
+      pendingPasteCoords = null;
+      const items = Array.from((e.clipboardData && e.clipboardData.items) || []);
+      let handled = false;
+      for (const it of items) {
+        if (it.type.startsWith('image/')) {
+          const f = it.getAsFile();
+          if (f) {
+            createBoardItem({
+              type: 'image',
+              title: 'Pasted Screenshot',
+              img: await compressImageFile(f),
+              x: coords ? coords.cx : undefined,
+              y: coords ? coords.cy : undefined,
+              w: 260,
+              h: 200
+            });
+            handled = true;
+          }
+        }
+      }
+      if (!handled && coords && e.clipboardData) {
+        const text = (e.clipboardData.getData('text/plain') || '').trim();
+        if (text) pasteTextAt(text, coords.cx, coords.cy);
+      }
     });
-    document.getElementById('addImageInput').addEventListener('change', async (e) => { const f = e.target.files[0]; if (f) createBoardItem({ type: 'image', title: f.name.replace(/\.[^.]+$/, ''), img: await compressImageFile(f), w: 260, h: 200 }); });
+    document.getElementById('addImageInput').addEventListener('change', async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const coords = pendingPasteCoords;
+      pendingPasteCoords = null;
+      createBoardItem({
+        type: 'image',
+        title: f.name.replace(/\.[^.]+$/, ''),
+        img: await compressImageFile(f),
+        x: coords ? coords.cx : undefined,
+        y: coords ? coords.cy : undefined,
+        w: 260,
+        h: 200
+      });
+    });
     document.getElementById('addNoteBtn').addEventListener('click', () => { const t = prompt('Note title:', 'Intel Note'); if (t !== null) { const s = prompt('Details:', ''); createBoardItem({ type: 'note', title: t || 'Note', summary: s || '' }); } });
     document.getElementById('addFolderBtn').addEventListener('click', () => { const n = prompt('Folder name:', 'New Folder'); if (n !== null) createBoardItem({ type: 'folder', title: n || 'Folder' }); });
     document.getElementById('dashClearBtn').addEventListener('click', () => { if (confirm('Clear all items and links on this board?')) { boardState = { items: [], links: [] }; saveBoard(); renderBoard(); } });
