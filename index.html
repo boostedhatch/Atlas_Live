@@ -329,6 +329,8 @@
       <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b border-orange-950/80 bg-[#0d0908]/90 shrink-0">
         <div class="text-[10px] text-stone-400">Drag blank space to roam · Pinch to zoom · Top-left tools: <b>Draw / Text / Erase</b> · Long-press blank space for <b>Add Folder</b> · Tap cards for <b>Link / Resize / Rename</b></div>
         <div class="flex items-center gap-1.5 flex-wrap">
+          <select id="wrBoardSelect" class="bg-[#120e0c] border border-orange-700/60 text-orange-100 text-[10px] font-semibold px-2 py-1 rounded focus:outline-none focus:border-orange-400"></select>
+          <button id="addBoardBtn" class="text-[10px] text-emerald-200 bg-emerald-950/40 hover:bg-emerald-900/50 px-2 py-1 rounded border border-emerald-700/60">+ Board</button>
           <button id="addNoteBtn" class="text-[10px] text-orange-100 bg-orange-900/40 hover:bg-orange-800/60 px-2.5 py-1 rounded border border-orange-700/60">+ Note</button>
           <button id="addFolderBtn" class="text-[10px] text-amber-200 bg-amber-900/35 hover:bg-amber-800/55 px-2.5 py-1 rounded border border-amber-600/60">+ Folder</button>
           <label class="text-[10px] text-cyan-200 bg-cyan-950/40 hover:bg-cyan-900/50 px-2.5 py-1 rounded border border-cyan-700/60 cursor-pointer">+ Image<input id="addImageInput" type="file" accept="image/*" class="hidden" /></label>
@@ -719,13 +721,41 @@
     }
     saveTickerPrefs(getTickerPrefs()); refreshTickerData(); setInterval(refreshTickerData, 90000);
 
-    // 4. WAR ROOM INFINITE FREE-ROAM CANVAS (Midpoint Pinch-to-Zoom, Always-Connected Links, Nodes, Text, Tables, Folders, Long-Press)
-    const BOARD_KEY = 'atlas_wr_board_v1', INK_KEY = 'atlas_wr_ink_v1';
-    function loadBoard() {
-      try { const d = JSON.parse(localStorage.getItem(BOARD_KEY) || '{}'); return { items: Array.isArray(d.items) ? d.items : [], links: Array.isArray(d.links) ? d.links : [] }; }
-      catch (_) { return { items: [], links: [] }; }
+    // 4. WAR ROOM MULTI-BOARD INFINITE FREE-ROAM CANVAS
+    const BOARDS_INDEX_KEY = 'atlas_wr_boards_index_v1';
+    const ACTIVE_BOARD_KEY = 'atlas_wr_active_board_v1';
+    let boardList = (() => {
+      try {
+        const list = JSON.parse(localStorage.getItem(BOARDS_INDEX_KEY) || 'null');
+        return Array.isArray(list) && list.length ? list : [
+          { id: 'usa_govt', name: 'USA Govt' },
+          { id: 'russia', name: 'Russia' }
+        ];
+      } catch (_) {
+        return [{ id: 'usa_govt', name: 'USA Govt' }, { id: 'russia', name: 'Russia' }];
+      }
+    })();
+    let activeBoardId = localStorage.getItem(ACTIVE_BOARD_KEY) || boardList[0].id;
+    const boardKey = (id) => `atlas_wr_board_${id}`;
+    const inkKey = (id) => `atlas_wr_ink_${id}`;
+    const camKey = (id) => `atlas_wr_cam_${id}`;
+
+    function saveBoardsIndex() {
+      localStorage.setItem(BOARDS_INDEX_KEY, JSON.stringify(boardList));
+      localStorage.setItem(ACTIVE_BOARD_KEY, activeBoardId);
+      const sel = document.getElementById('wrBoardSelect');
+      if (sel) {
+        sel.innerHTML = boardList.map(b => `<option value="${escapeHtml(b.id)}" ${b.id === activeBoardId ? 'selected' : ''}>${escapeHtml(b.name)}</option>`).join('');
+      }
     }
-    let boardState = loadBoard(), selectedNodeId = null, resizingNodeId = null;
+    function loadBoard(id = activeBoardId) {
+      try {
+        const d = JSON.parse(localStorage.getItem(boardKey(id)) || '{}');
+        return { items: Array.isArray(d.items) ? d.items : [], links: Array.isArray(d.links) ? d.links : [] };
+      } catch (_) { return { items: [], links: [] }; }
+    }
+
+    let boardState = loadBoard(activeBoardId), selectedNodeId = null, resizingNodeId = null;
     let boardZoom = 1, panX = 0, panY = 0;
     let pinchStartDist = 0, pinchStartZoom = 1, pinchStartMid = null, pinchStartPan = null;
     let isPanningBoard = false, panStart = null;
@@ -743,8 +773,10 @@
     }
 
     function saveBoard() {
-      try { localStorage.setItem(BOARD_KEY, JSON.stringify(boardState)); }
-      catch (_) { setStatus('Storage full — remove old images', 'bg-amber-400'); }
+      try {
+        localStorage.setItem(boardKey(activeBoardId), JSON.stringify(boardState));
+        localStorage.setItem(camKey(activeBoardId), JSON.stringify({ panX, panY, boardZoom }));
+      } catch (_) { setStatus('Storage full — remove old images', 'bg-amber-400'); }
       const n = boardState.items.length;
       document.getElementById('dashCountBadge').textContent = n;
       document.getElementById('dashCountBadge').classList.toggle('hidden', n === 0);
@@ -922,15 +954,52 @@
         });
       });
     }
-    renderBoard();
 
     // Top-Left Tool Strip: Pointer / Draw / Text / Erase / Clear Ink
     const inkCanvas = document.getElementById('wrInkCanvas'), inkCtx = inkCanvas.getContext('2d');
     let wrTool = 'pointer', isDrawingInk = false, lastInkPt = null;
-    try {
-      const savedInk = localStorage.getItem(INK_KEY);
-      if (savedInk) { const im = new Image(); im.onload = () => inkCtx.drawImage(im, 0, 0); im.src = savedInk; }
-    } catch (_) {}
+
+    function loadBoardInkAndCam(id) {
+      inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
+      try {
+        const savedInk = localStorage.getItem(inkKey(id));
+        if (savedInk) { const im = new Image(); im.onload = () => inkCtx.drawImage(im, 0, 0); im.src = savedInk; }
+      } catch (_) {}
+      try {
+        const cam = JSON.parse(localStorage.getItem(camKey(id)) || 'null');
+        if (cam) { panX = cam.panX || 0; panY = cam.panY || 0; boardZoom = cam.boardZoom || 1; }
+        else { panX = 0; panY = 0; boardZoom = 1; }
+      } catch (_) { panX = 0; panY = 0; boardZoom = 1; }
+      applyBoardTransform();
+    }
+
+    function switchBoard(newId) {
+      if (!newId || newId === activeBoardId) return;
+      saveBoard();
+      activeBoardId = newId;
+      localStorage.setItem(ACTIVE_BOARD_KEY, activeBoardId);
+      selectedNodeId = null; resizingNodeId = null; hidePopups();
+      boardState = loadBoard(activeBoardId);
+      loadBoardInkAndCam(activeBoardId);
+      renderBoard();
+      const b = boardList.find(x => x.id === activeBoardId);
+      setStatus(`Board: ${b ? b.name : newId}`, 'bg-orange-400');
+    }
+
+    document.getElementById('wrBoardSelect').addEventListener('change', (e) => switchBoard(e.target.value));
+    document.getElementById('addBoardBtn').addEventListener('click', () => {
+      const name = prompt('New board name:');
+      if (!name || !name.trim()) return;
+      const id = 'b_' + Date.now();
+      boardList.push({ id, name: name.trim() });
+      saveBoardsIndex();
+      switchBoard(id);
+    });
+
+    saveBoardsIndex();
+    loadBoardInkAndCam(activeBoardId);
+    renderBoard();
+
     function setWrTool(mode) {
       wrTool = mode;
       document.getElementById('toolPointer').classList.toggle('active-tool', mode === 'pointer');
@@ -944,7 +1013,7 @@
     document.getElementById('toolDraw').onclick = () => setWrTool('draw');
     document.getElementById('toolText').onclick = () => { setWrTool('text'); setStatus('Tap anywhere on the board to place text', 'bg-orange-400'); };
     document.getElementById('toolErase').onclick = () => setWrTool('erase');
-    document.getElementById('toolClearInk').onclick = () => { inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height); localStorage.removeItem(INK_KEY); setStatus('Ink cleared', 'bg-orange-400'); };
+    document.getElementById('toolClearInk').onclick = () => { inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height); localStorage.removeItem(inkKey(activeBoardId)); setStatus('Ink cleared', 'bg-orange-400'); };
     function inkPos(e) {
       const r = inkCanvas.getBoundingClientRect();
       return { x: (e.clientX - r.left) / boardZoom, y: (e.clientY - r.top) / boardZoom };
@@ -963,7 +1032,7 @@
       inkCtx.restore(); lastInkPt = pt;
     });
     inkCanvas.addEventListener('pointerup', () => {
-      if (isDrawingInk) { isDrawingInk = false; lastInkPt = null; try { localStorage.setItem(INK_KEY, inkCanvas.toDataURL('image/png')); } catch (_) {} }
+      if (isDrawingInk) { isDrawingInk = false; lastInkPt = null; try { localStorage.setItem(inkKey(activeBoardId), inkCanvas.toDataURL('image/png')); } catch (_) {} }
     });
 
     // Long-press on empty War Room space -> Add Text / Folder / Note / Image
@@ -1006,7 +1075,7 @@
       }
     }, { passive: false });
     boardViewport.addEventListener('touchend', () => {
-      if (pinchStartDist > 0) pinchStartDist = 0;
+      if (pinchStartDist > 0) { pinchStartDist = 0; saveBoard(); }
     }, { passive: true });
 
     function openCanvasMenu(clientX, clientY) {
@@ -1051,7 +1120,9 @@
       applyBoardTransform();
     });
     ['pointerup','pointercancel'].forEach(ev => boardViewport.addEventListener(ev, () => {
-      clearTimeout(lpTimer); isPanningBoard = false; panStart = null;
+      clearTimeout(lpTimer);
+      if (isPanningBoard) saveBoard();
+      isPanningBoard = false; panStart = null;
     }));
     boardViewport.addEventListener('contextmenu', (e) => { if (!e.target.closest('.wr-node')) { e.preventDefault(); openCanvasMenu(e.clientX, e.clientY); } });
 
@@ -1086,7 +1157,7 @@
     document.getElementById('addImageInput').addEventListener('change', async (e) => { const f = e.target.files[0]; if (f) createBoardItem({ type: 'image', title: f.name.replace(/\.[^.]+$/, ''), img: await compressImageFile(f), w: 260, h: 200 }); });
     document.getElementById('addNoteBtn').addEventListener('click', () => { const t = prompt('Note title:', 'Intel Note'); if (t !== null) { const s = prompt('Details:', ''); createBoardItem({ type: 'note', title: t || 'Note', summary: s || '' }); } });
     document.getElementById('addFolderBtn').addEventListener('click', () => { const n = prompt('Folder name:', 'New Folder'); if (n !== null) createBoardItem({ type: 'folder', title: n || 'Folder' }); });
-    document.getElementById('dashClearBtn').addEventListener('click', () => { if (confirm('Clear all War Room items and links?')) { boardState = { items: [], links: [] }; saveBoard(); renderBoard(); } });
+    document.getElementById('dashClearBtn').addEventListener('click', () => { if (confirm('Clear all items and links on this board?')) { boardState = { items: [], links: [] }; saveBoard(); renderBoard(); } });
 
     // 5. SCIENTIFIC PAPER SEARCH + jsPDF BRIEF
     async function findScientificPaper(query) {
@@ -1179,7 +1250,7 @@
     });
     document.getElementById('dashExportBtn').addEventListener('click', () => {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(boardState, null, 2)], { type: 'application/json' }));
-      a.download = `atlas-v35-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      a.download = `atlas-v35-${activeBoardId}-${new Date().toISOString().slice(0, 10)}.json`; a.click();
     });
     document.getElementById('dashImportInput').addEventListener('change', (e) => {
       const f = e.target.files[0]; if (!f) return;
