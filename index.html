@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#090808" />
   <link rel="manifest" href="manifest.json" />
-  <title>Atlas Live v36 — War Room Command Center</title>
+  <title>Atlas Live v37 — War Room Command Center</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cesium.com/downloads/cesiumjs/releases/1.148.1/Build/Cesium/Cesium.js"></script>
   <link href="https://cesium.com/downloads/cesiumjs/releases/1.148.1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
@@ -58,7 +58,7 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; color: #a8a29e;
     }
 
-    /* Orbital Astrolabe Avatar (fixed resize scale) */
+    /* Orbital Astrolabe Avatar */
     #atlasAvatar {
       position: fixed; width: 90px; height: 90px; z-index: 38; pointer-events: auto; cursor: pointer;
       transition: left 0.6s cubic-bezier(0.22,1,0.36,1), top 0.6s cubic-bezier(0.22,1,0.36,1), transform 0.35s ease, opacity 0.45s ease;
@@ -173,6 +173,23 @@
     #wrInkCanvas.active-ink { pointer-events: auto; cursor: crosshair; }
     #wrBoardViewport.drop-hover { outline: 2px dashed rgba(249,115,22,0.85); outline-offset: -8px; }
 
+    /* War Room Canvas Minimap (Bottom-Right) */
+    #wrMinimap {
+      position: absolute; right: 12px; bottom: 12px; z-index: 36;
+      width: 148px; height: 104px;
+      background: rgba(10, 7, 7, 0.88);
+      border: 1.5px solid rgba(220, 68, 38, 0.78);
+      border-radius: 6px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75), inset 0 0 12px rgba(154, 52, 18, 0.18);
+      backdrop-filter: blur(6px);
+      overflow: hidden;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    #wrMinimapCanvas {
+      display: block; width: 100%; height: 100%;
+    }
+
     #wrToolStrip {
       position: fixed; top: 112px; left: 12px; z-index: 42;
       display: flex; flex-direction: column; gap: 6px;
@@ -275,7 +292,7 @@
 
     /* 3D Mesh / Forge Tab (Self-Contained) */
     #meshViewportWrap {
-      position: relative; width: 100%; height: 52vh; min-height: 300px;
+      position: relative; width: 100%; height: 52vh; min-height: 320px;
       border-radius: 12px; overflow: hidden;
       border: 1px solid rgba(234,88,12,0.5);
       background: radial-gradient(circle at 50% 35%, #1c1310 0%, #090809 75%);
@@ -283,10 +300,11 @@
     }
     #meshViewportWrap canvas { display: block; width: 100%; height: 100%; touch-action: none; }
     .mesh-btn {
-      font-size: 10px; font-weight: 700; padding: 6px 10px; border-radius: 7px;
+      font-size: 10px; font-weight: 700; padding: 6px 9px; border-radius: 7px;
       color: #ffedd5; background: rgba(28, 18, 14, 0.88);
       border: 1px solid rgba(234, 88, 12, 0.45); cursor: pointer;
       user-select: none; -webkit-user-select: none; touch-action: manipulation;
+      white-space: nowrap;
     }
     .mesh-btn:hover { background: rgba(154,52,18,0.45); }
     .mesh-btn.active {
@@ -295,6 +313,37 @@
     }
     .mesh-btn-cyan {
       color: #cffafe; background: rgba(8, 51, 68, 0.65); border-color: rgba(34, 211, 238, 0.55);
+    }
+    /* Collapsible Left-Side Tool Rail */
+    #meshSideRail {
+      position: absolute; top: 10px; left: 10px; z-index: 15;
+      display: flex; align-items: flex-start;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #meshSideRail.collapsed {
+      transform: translateX(calc(-100% + 26px));
+    }
+    #meshSideCol {
+      display: flex; flex-direction: column; gap: 5px;
+      padding: 6px; border-radius: 10px 0 10px 10px;
+      background: rgba(14, 10, 9, 0.92);
+      border: 1px solid rgba(234, 88, 12, 0.55);
+      backdrop-filter: blur(8px);
+      max-height: calc(52vh - 52px);
+      overflow-y: auto;
+    }
+    #meshRailToggle {
+      width: 26px; height: 44px; margin-top: 6px;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 0 8px 8px 0;
+      background: rgba(28, 18, 14, 0.95);
+      border: 1px solid rgba(234, 88, 12, 0.65);
+      border-left: none;
+      color: #fdba74; font-size: 14px; font-weight: 700;
+      cursor: pointer; touch-action: manipulation;
+    }
+    #meshSideRail.collapsed #meshRailToggle span {
+      transform: rotate(180deg); display: inline-block;
     }
   </style>
 </head>
@@ -347,7 +396,7 @@
     <div class="bg-[#0e0a09]/88 backdrop-blur-md border border-orange-900/60 px-3 py-1.5 rounded-xl pointer-events-auto">
       <div class="text-xs font-bold tracking-wider uppercase flex items-center gap-1.5 text-orange-50">
         <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-        Atlas v36
+        Atlas v37
       </div>
       <div id="status" class="text-[10px] text-stone-400">Tap Key to connect</div>
     </div>
@@ -383,7 +432,7 @@
       </div>
       <div class="flex items-center gap-1 overflow-x-auto">
         <button class="wr-tab active" data-tab="board">• Board</button>
-        <button class="wr-tab" data-tab="repeaters">• Repeaters</button>
+        <button class="wr-tab" data-tab="comms">• Comms</button>
         <button class="wr-tab" data-tab="scripts">• Scripts</button>
         <button class="wr-tab" data-tab="mesh">• 3D Mesh</button>
         <button class="wr-tab" data-tab="intel">• Intel</button>
@@ -394,7 +443,7 @@
     <!-- TAB: FREE-FORM BOARD CANVAS -->
     <div id="tab-board" class="flex-1 flex flex-col min-h-0 overflow-hidden relative">
       <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 border-b border-orange-950/80 bg-[#0d0908]/90 shrink-0">
-        <div class="text-[10px] text-stone-400 w-full">Drag blank space to roam · Pinch to zoom · Top-left tools: <b>Draw / Text / Erase</b> · Long-press blank space for <b>Paste / Folder</b> · Long-press tab to <b>Rename</b></div>
+        <div class="text-[10px] text-stone-400 w-full">Drag blank space to roam · Pinch to zoom · Bottom-right minimap to jump · Top-left tools: <b>Draw / Text / Erase</b> · Long-press blank space for <b>Paste / Folder</b></div>
         <div class="flex items-center gap-1.5 flex-wrap w-full">
           <button id="addNoteBtn" class="text-[10px] text-orange-100 bg-orange-900/40 hover:bg-orange-800/60 px-2.5 py-1 rounded border border-orange-700/60">+ Note</button>
           <button id="addFolderBtn" class="text-[10px] text-amber-200 bg-amber-900/35 hover:bg-amber-800/55 px-2.5 py-1 rounded border border-amber-600/60">+ Folder</button>
@@ -420,15 +469,19 @@
           <div id="wrNodesLayer"></div>
           <canvas id="wrInkCanvas" width="2200" height="1500"></canvas>
         </div>
+        <!-- War Room Style Canvas Minimap -->
+        <div id="wrMinimap" title="Tap or drag to jump around canvas">
+          <canvas id="wrMinimapCanvas" width="148" height="104"></canvas>
+        </div>
       </div>
     </div>
 
-    <!-- TAB: REPEATERS -->
-    <div id="tab-repeaters" class="wr-panel hidden">
+    <!-- TAB: COMMS (formerly Repeaters) -->
+    <div id="tab-comms" class="wr-panel hidden">
       <div class="max-w-6xl mx-auto space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div class="text-xs font-bold uppercase tracking-wider text-cyan-300">US Amateur Radio Repeaters — Live USA Map</div>
+            <div class="text-xs font-bold uppercase tracking-wider text-cyan-300">Comms — US Amateur Radio Repeaters</div>
             <div class="text-[11px] text-stone-400">Tap any repeater dot to open its details right next to the pin.</div>
           </div>
           <div class="flex items-center gap-2">
@@ -465,7 +518,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="text-xs font-bold uppercase tracking-wider text-orange-300">3D Mesh Forge — Bambu Lab P2S (256 × 256 × 256 mm)</div>
-            <div class="text-[11px] text-stone-400">Drag to orbit · Pinch to zoom · Tap X/Y/Z to lock object rotation · Tap off-canvas to reset axis lock.</div>
+            <div class="text-[11px] text-stone-400">Drag to orbit · Pinch to zoom · Use left rail to lock X/Y/Z, explode/assemble, toggle transparent, or reset.</div>
           </div>
           <div id="meshBoundsBadge" class="text-[10px] font-mono px-2.5 py-1 rounded-full bg-emerald-950/70 border border-emerald-500/60 text-emerald-300">
             FIT CHECK: OK
@@ -473,20 +526,31 @@
         </div>
 
         <div id="meshViewportWrap">
-          <div class="absolute top-2.5 left-2.5 z-10 flex flex-wrap gap-1.5 pointer-events-auto">
-            <button id="meshLockX" class="mesh-btn" title="Lock object rotation to X axis">X</button>
-            <button id="meshLockY" class="mesh-btn" title="Lock object rotation to Y axis">Y</button>
-            <button id="meshLockZ" class="mesh-btn" title="Lock object rotation to Z axis">Z</button>
-            <button id="meshResetCam" class="mesh-btn mesh-btn-cyan">Reset Camera</button>
+          <!-- Collapsible Left-Side Vertical Tool Rail -->
+          <div id="meshSideRail">
+            <div id="meshSideCol">
+              <button id="meshPointerBtn" class="mesh-btn active" title="Pointer / Orbit mode">↖ Pointer</button>
+              <button id="meshLockX" class="mesh-btn" title="Lock object rotation to X axis">X</button>
+              <button id="meshLockY" class="mesh-btn" title="Lock object rotation to Y axis">Y</button>
+              <button id="meshLockZ" class="mesh-btn" title="Lock object rotation to Z axis">Z</button>
+              <button id="meshRailExplodeBtn" class="mesh-btn" title="Explode multi-piece build onto bed">Explode</button>
+              <button id="meshRailAssembleBtn" class="mesh-btn" title="Assemble pieces together">Assemble</button>
+              <button id="meshTransparentBtn" class="mesh-btn" title="Toggle see-through / X-ray view">Transparent</button>
+              <button id="meshResetCam" class="mesh-btn mesh-btn-cyan" title="Reset camera and center/zero 3D model">Reset Cam</button>
+            </div>
+            <button id="meshRailToggle" type="button" title="Minimize / Expand tool column" aria-expanded="true">
+              <span>&lsaquo;</span>
+            </button>
           </div>
+
           <div class="absolute bottom-2.5 left-2.5 right-2.5 z-10 flex flex-wrap items-center justify-between gap-1.5 pointer-events-none">
             <span id="meshDimsReadout" class="text-[10px] font-mono bg-black/70 border border-orange-900/60 px-2 py-1 rounded text-orange-100">0 × 0 × 0 mm</span>
-            <span id="meshAxisHint" class="text-[10px] font-mono bg-black/70 border border-stone-700 px-2 py-1 rounded text-stone-300">Mode: Orbit</span>
+            <span id="meshAxisHint" class="text-[10px] font-mono bg-black/70 border border-stone-700 px-2 py-1 rounded text-stone-300">Mode: Pointer / Orbit</span>
           </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <!-- Actuation & Assembly Controls -->
+          <!-- Actuation & Motion Controls -->
           <div class="dash-card space-y-2.5">
             <div class="flex items-center justify-between">
               <span class="dash-card-tag">Assembly &amp; Motion</span>
@@ -547,7 +611,7 @@
       <div class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-3">
         <div class="dash-card">
           <span class="dash-card-tag">Google Calendar OAuth</span>
-          <div class="text-sm font-semibold text-orange-50 mt-1">Voice Calendar Access</div>
+          <div class="text-sm font-semibold text-orange-50 mt-1">Voice Calendar Read, Search &amp; Add</div>
           <div id="calIntelStatus" class="text-xs text-stone-300 mt-1">Not connected. Add your OAuth Client ID in Key settings and tap Connect Calendar.</div>
           <button id="connectCalBtn" class="mt-3 bg-orange-700 hover:bg-orange-600 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg">Connect Calendar</button>
         </div>
@@ -594,7 +658,7 @@
     </button>
   </div>
   <div id="telemetryBar">
-    <div class="flex items-center gap-3 truncate"><span id="teleNodes">0 REPEATERS</span><span>·</span><span id="teleCards">0 ITEMS</span><span class="hidden sm:inline">·</span><span id="teleCal" class="hidden sm:inline">CAL: OFF</span></div>
+    <div class="flex items-center gap-3 truncate"><span id="teleNodes">0 REPEATERS</span><span>·</span><span id="teleCards">0 ITEMS</span><span class="hidden sm:inline">·</span><span id="teleCal" class="hidden sm:inline">CAL: OFF</span><span class="hidden sm:inline">·</span><span id="teleLang" class="hidden sm:inline">LANG: EN</span></div>
     <div id="teleCoords">32.78° N, -79.93° W</div>
   </div>
 
@@ -665,7 +729,7 @@
     }
     async function setLayerState(layer, on) {
       const name = String(layer || '').toLowerCase();
-      if (name === 'ham_repeaters' || name === 'repeaters') {
+      if (name === 'ham_repeaters' || name === 'repeaters' || name === 'comms') {
         showRepeaters = Boolean(on); document.getElementById('toggleRepeaters').checked = showRepeaters;
         if (showRepeaters) await ensureRepeatersLoaded();
         repeaterPoints.show = showRepeaters; repeaterLabelsDS.show = showRepeaters;
@@ -708,7 +772,7 @@
       } catch (_) {}
     })();
 
-    // 2. US HAM RADIO REPEATERS
+    // 2. US HAM RADIO REPEATERS (COMMS)
     const FALLBACK_REPEATERS = [
       { callsign: 'N4SER', frequency: 146.730, offset: -0.6, tone: '123.0', mode: 'FM / SCHEART', city: 'White Hall, SC', lat: 32.6815, lng: -80.7082 },
       { callsign: 'WA4USN', frequency: 146.790, offset: -0.6, tone: '123.0', mode: 'FM / Linked', city: 'Charleston, SC', lat: 32.7765, lng: -79.9311 },
@@ -870,9 +934,10 @@
     }
     saveTickerPrefs(getTickerPrefs()); refreshTickerData(); setInterval(refreshTickerData, 90000);
 
-    // 4. WAR ROOM MULTI-BOARD INLINE TABS + INFINITE FREE-ROAM CANVAS
+    // 4. WAR ROOM MULTI-BOARD INLINE TABS + INFINITE FREE-ROAM CANVAS + MINIMAP
     const BOARDS_INDEX_KEY = 'atlas_wr_boards_index_v1';
     const ACTIVE_BOARD_KEY = 'atlas_wr_active_board_v1';
+    const WORLD_W = 2200, WORLD_H = 1500;
     let boardList = (() => {
       try {
         const list = JSON.parse(localStorage.getItem(BOARDS_INDEX_KEY) || 'null');
@@ -996,12 +1061,95 @@
     const nodesLayer = document.getElementById('wrNodesLayer'), linksSvg = document.getElementById('wrLinksSvg');
     const nodePopup = document.getElementById('wrNodePopup'), canvasPopup = document.getElementById('wrCanvasPopup');
 
+    // War Room Style Minimap Renderer & Click/Drag Jump
+    const minimapEl = document.getElementById('wrMinimap');
+    const minimapCanvas = document.getElementById('wrMinimapCanvas');
+    const minimapCtx = minimapCanvas.getContext('2d');
+    function renderMinimap() {
+      const mw = minimapCanvas.width, mh = minimapCanvas.height;
+      const sx = mw / WORLD_W, sy = mh / WORLD_H;
+      minimapCtx.clearRect(0, 0, mw, mh);
+
+      // Background subtle grid
+      minimapCtx.fillStyle = 'rgba(12, 8, 8, 0.96)';
+      minimapCtx.fillRect(0, 0, mw, mh);
+      minimapCtx.strokeStyle = 'rgba(180, 60, 30, 0.14)';
+      minimapCtx.lineWidth = 0.7;
+      for (let gx = 0; gx < mw; gx += 18) { minimapCtx.beginPath(); minimapCtx.moveTo(gx, 0); minimapCtx.lineTo(gx, mh); minimapCtx.stroke(); }
+      for (let gy = 0; gy < mh; gy += 18) { minimapCtx.beginPath(); minimapCtx.moveTo(0, gy); minimapCtx.lineTo(mw, gy); minimapCtx.stroke(); }
+
+      // Link lines
+      minimapCtx.strokeStyle = 'rgba(234, 88, 12, 0.45)';
+      minimapCtx.lineWidth = 1;
+      boardState.links.forEach(l => {
+        const a = boardState.items.find(i => i.id === l.from && !i.folderId);
+        const b = boardState.items.find(i => i.id === l.to && !i.folderId);
+        if (!a || !b) return;
+        minimapCtx.beginPath();
+        minimapCtx.moveTo((a.x + (a.w || 220) / 2) * sx, (a.y + (a.h || 120) / 2) * sy);
+        minimapCtx.lineTo((b.x + (b.w || 220) / 2) * sx, (b.y + (b.h || 120) / 2) * sy);
+        minimapCtx.stroke();
+      });
+
+      // Miniature project/card silhouettes (muted dark red/amber blocks)
+      boardState.items.filter(i => !i.folderId).forEach(item => {
+        const x = item.x * sx, y = item.y * sy;
+        const w = Math.max(4, (item.w || 200) * sx), h = Math.max(3, (item.h || 110) * sy);
+        minimapCtx.fillStyle = item.id === selectedNodeId ? 'rgba(251, 146, 60, 0.85)' : (item.type === 'folder' ? 'rgba(180, 83, 9, 0.65)' : 'rgba(153, 27, 27, 0.68)');
+        minimapCtx.strokeStyle = item.id === selectedNodeId ? '#fde68a' : 'rgba(239, 68, 68, 0.85)';
+        minimapCtx.lineWidth = 0.8;
+        minimapCtx.fillRect(x, y, w, h);
+        minimapCtx.strokeRect(x, y, w, h);
+      });
+
+      // Active viewport outline rectangle (bright red/orange)
+      const vw = boardViewport.clientWidth || window.innerWidth;
+      const vh = boardViewport.clientHeight || (window.innerHeight - 120);
+      const vx = (-panX / boardZoom) * sx;
+      const vy = (-panY / boardZoom) * sy;
+      const vBoxW = (vw / boardZoom) * sx;
+      const vBoxH = (vh / boardZoom) * sy;
+      minimapCtx.strokeStyle = '#ff4d2d';
+      minimapCtx.lineWidth = 1.6;
+      minimapCtx.fillStyle = 'rgba(255, 77, 45, 0.12)';
+      minimapCtx.fillRect(vx, vy, vBoxW, vBoxH);
+      minimapCtx.strokeRect(vx, vy, vBoxW, vBoxH);
+    }
+
+    function jumpFromMinimap(clientX, clientY) {
+      const r = minimapCanvas.getBoundingClientRect();
+      const nx = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+      const ny = Math.max(0, Math.min(1, (clientY - r.top) / r.height));
+      const targetWorldX = nx * WORLD_W;
+      const targetWorldY = ny * WORLD_H;
+      const vw = boardViewport.clientWidth || window.innerWidth;
+      const vh = boardViewport.clientHeight || (window.innerHeight - 120);
+      panX = vw / 2 - targetWorldX * boardZoom;
+      panY = vh / 2 - targetWorldY * boardZoom;
+      applyBoardTransform();
+    }
+    let minimapDragging = false;
+    minimapEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); minimapDragging = true;
+      minimapEl.setPointerCapture(e.pointerId);
+      jumpFromMinimap(e.clientX, e.clientY);
+    });
+    minimapEl.addEventListener('pointermove', (e) => {
+      if (!minimapDragging) return;
+      e.stopPropagation();
+      jumpFromMinimap(e.clientX, e.clientY);
+    });
+    ['pointerup', 'pointercancel'].forEach(ev => minimapEl.addEventListener(ev, () => {
+      if (minimapDragging) { minimapDragging = false; saveBoard(); }
+    }));
+
     function applyBoardTransform() {
       boardZoom = Math.max(0.01, boardZoom);
       boardCanvasEl.style.transform = `translate(${panX}px, ${panY}px) scale(${boardZoom})`;
       const gs = Math.max(8, 36 * boardZoom);
       boardViewport.style.backgroundSize = `${gs}px ${gs}px`;
       boardViewport.style.backgroundPosition = `${panX}px ${panY}px`;
+      renderMinimap();
     }
 
     function saveBoard() {
@@ -1013,6 +1161,7 @@
       document.getElementById('dashCountBadge').textContent = n;
       document.getElementById('dashCountBadge').classList.toggle('hidden', n === 0);
       document.getElementById('teleCards').textContent = `${n} ITEMS`;
+      renderMinimap();
     }
     function hasLink(a, b) { return boardState.links.some(l => (l.from === a && l.to === b) || (l.from === b && l.to === a)); }
     function toggleLink(a, b) {
@@ -1028,6 +1177,7 @@
           if (!a || !b) return '';
           return `<line x1="${a.x + (a.w||220)/2}" y1="${a.y + (a.h||120)/2}" x2="${b.x + (b.w||220)/2}" y2="${b.y + (b.h||120)/2}" stroke="#fb923c" stroke-width="2.5" stroke-opacity="0.88" filter="url(#glow)" />`;
         }).join('');
+      renderMinimap();
     }
     function createBoardItem(opts) {
       const item = {
@@ -1354,6 +1504,7 @@
       document.getElementById('cpImg').onclick = () => { hidePopups(); document.getElementById('addImageInput').click(); };
     }
     boardViewport.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('#wrMinimap')) return;
       if (wrTool === 'text') {
         if (e.target.closest('#wrToolStrip')) return;
         e.preventDefault();
@@ -1374,7 +1525,7 @@
       panX = panStart.px + dx; panY = panStart.py + dy; applyBoardTransform();
     });
     ['pointerup','pointercancel'].forEach(ev => boardViewport.addEventListener(ev, () => { clearTimeout(lpTimer); if (isPanningBoard) saveBoard(); isPanningBoard = false; panStart = null; }));
-    boardViewport.addEventListener('contextmenu', (e) => { if (!e.target.closest('.wr-node')) { e.preventDefault(); openCanvasMenu(e.clientX, e.clientY); } });
+    boardViewport.addEventListener('contextmenu', (e) => { if (!e.target.closest('.wr-node') && !e.target.closest('#wrMinimap')) { e.preventDefault(); openCanvasMenu(e.clientX, e.clientY); } });
 
     function compressImageFile(file) {
       return new Promise((resolve) => {
@@ -1474,14 +1625,22 @@
       doc.save(`${(item.title || 'atlas-brief').replace(/[^a-z0-9]/gi, '_').slice(0, 32)}.pdf`);
     }
 
-    // 6. GOOGLE CALENDAR OAUTH 2.0
+    // 6. GOOGLE CALENDAR OAUTH 2.0 (READ, SEARCH & ADD)
     let gcalAccessToken = null;
     document.getElementById('connectCalBtn').addEventListener('click', () => {
       const clientId = localStorage.getItem('gcal_client_id') || '';
       if (!clientId) { keyModal.classList.remove('hidden'); return; }
       google.accounts.oauth2.initTokenClient({
-        client_id: clientId, scope: 'https://www.googleapis.com/auth/calendar.events',
-        callback: (r) => { if (r.access_token) { gcalAccessToken = r.access_token; document.getElementById('calIntelStatus').textContent = 'Connected! Voice calendar active.'; document.getElementById('teleCal').textContent = 'CAL: LIVE'; setStatus('Calendar Connected', 'bg-emerald-400'); } }
+        client_id: clientId,
+        scope: 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events',
+        callback: (r) => {
+          if (r.access_token) {
+            gcalAccessToken = r.access_token;
+            document.getElementById('calIntelStatus').textContent = 'Connected! Voice calendar read, search, and add active.';
+            document.getElementById('teleCal').textContent = 'CAL: LIVE';
+            setStatus('Calendar Connected', 'bg-emerald-400');
+          }
+        }
       }).requestAccessToken({ prompt: 'consent' });
     });
     async function addGoogleCalendarEvent({ summary, startIso, endIso, location, description }) {
@@ -1492,10 +1651,33 @@
       });
       return res.ok ? { ok: true, summary } : { error: 'Failed to save event.' };
     }
+    async function searchGoogleCalendarEvents({ query, timeMin, timeMax, maxResults = 10 }) {
+      if (!gcalAccessToken) return { error: 'Calendar not connected. Ask the user to connect Calendar in the Intel tab.' };
+      const params = new URLSearchParams({
+        singleEvents: 'true',
+        orderBy: 'startTime',
+        maxResults: String(Math.min(25, Math.max(1, Number(maxResults) || 10))),
+        timeMin: timeMin || new Date().toISOString()
+      });
+      if (timeMax) params.set('timeMax', timeMax);
+      if (query) params.set('q', query);
+      const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${gcalAccessToken}` }
+      });
+      if (!res.ok) return { error: 'Could not read calendar events.' };
+      const data = await res.json();
+      const events = (data.items || []).map(ev => ({
+        summary: ev.summary || '(No title)',
+        start: ev.start?.dateTime || ev.start?.date || '',
+        end: ev.end?.dateTime || ev.end?.date || '',
+        location: ev.location || ''
+      }));
+      return { ok: true, count: events.length, events };
+    }
 
     // 6B. SELF-CONTAINED 3D MESH / FORGE MODULE (Bambu Lab P2S 256x256x256 mm)
     let meshInited = false, meshScene, meshCamera, meshRenderer, meshRoot, meshBase, meshArmPivot, meshArm, meshCap;
-    let meshLockAxis = null, meshAmsOn = false, meshAnimating = false, meshAnimFrame = null, meshJointDeg = 0;
+    let meshLockAxis = null, meshAmsOn = false, meshTransparent = false, meshAnimating = false, meshAnimFrame = null, meshJointDeg = 0;
     let orbitTheta = 0.72, orbitPhi = 1.05, orbitRadius = 380;
     const BUILD_MM = 256;
 
@@ -1528,10 +1710,16 @@
       document.getElementById('meshPurgeEst').textContent = `${purgeGrams} g`;
     }
 
+    function syncMeshPointerMode() {
+      const pBtn = document.getElementById('meshPointerBtn');
+      if (pBtn) pBtn.classList.toggle('active', !meshLockAxis);
+    }
+
     function setMeshLock(axis) {
       meshLockAxis = (meshLockAxis === axis) ? null : axis;
       ['X', 'Y', 'Z'].forEach(a => document.getElementById(`meshLock${a}`).classList.toggle('active', meshLockAxis === a));
-      document.getElementById('meshAxisHint').textContent = meshLockAxis ? `Rotate Lock: ${meshLockAxis}` : 'Mode: Orbit';
+      document.getElementById('meshAxisHint').textContent = meshLockAxis ? `Rotate Lock: ${meshLockAxis}` : 'Mode: Pointer / Orbit';
+      syncMeshPointerMode();
     }
 
     function applyMeshAmsColors() {
@@ -1541,6 +1729,41 @@
       meshCap.material.color.setHex(meshAmsOn ? 0xa855f7 : 0x9ca3af);
       document.getElementById('meshAmsToggle').textContent = meshAmsOn ? 'Color: AMS ON' : 'Color: OFF';
       document.getElementById('meshAmsToggle').classList.toggle('active', meshAmsOn);
+      updateMeshReadouts();
+    }
+
+    function applyMeshTransparency() {
+      [meshBase, meshArm, meshCap].forEach(m => {
+        if (!m || !m.material) return;
+        m.material.transparent = meshTransparent;
+        m.material.opacity = meshTransparent ? 0.36 : 1.0;
+        m.material.depthWrite = !meshTransparent;
+        m.material.needsUpdate = true;
+      });
+      const tBtn = document.getElementById('meshTransparentBtn');
+      if (tBtn) {
+        tBtn.classList.toggle('active', meshTransparent);
+        tBtn.textContent = meshTransparent ? 'Transparent: ON' : 'Transparent';
+      }
+    }
+
+    function explodeMeshToBed() {
+      meshJointDeg = 0;
+      meshArmPivot.rotation.z = 0;
+      document.getElementById('meshJointSlider').value = 0;
+      document.getElementById('meshJointVal').textContent = '0°';
+      meshBase.position.set(-68, 12, 0);
+      meshArmPivot.position.set(0, 0, 0);
+      meshArm.position.set(0, 42, 0);
+      meshCap.position.set(78, 11, 0);
+      updateMeshReadouts();
+    }
+
+    function assembleMesh() {
+      meshBase.position.set(0, 12, 0);
+      meshArmPivot.position.set(0, 24, 0);
+      meshArm.position.set(0, 42, 0);
+      meshCap.position.set(0, 95, 0);
       updateMeshReadouts();
     }
 
@@ -1659,11 +1882,47 @@
       }, { passive: true });
       dom.addEventListener('touchend', () => { meshPinchDist = 0; }, { passive: true });
 
-      // Controls
+      // Collapsible Left Rail Controls
+      const sideRail = document.getElementById('meshSideRail');
+      const railToggle = document.getElementById('meshRailToggle');
+      railToggle.onclick = () => {
+        const collapsed = sideRail.classList.toggle('collapsed');
+        railToggle.setAttribute('aria-expanded', String(!collapsed));
+      };
+      document.getElementById('meshPointerBtn').onclick = () => {
+        meshLockAxis = null;
+        ['X', 'Y', 'Z'].forEach(a => document.getElementById(`meshLock${a}`).classList.remove('active'));
+        document.getElementById('meshAxisHint').textContent = 'Mode: Pointer / Orbit';
+        syncMeshPointerMode();
+      };
       document.getElementById('meshLockX').onclick = () => setMeshLock('X');
       document.getElementById('meshLockY').onclick = () => setMeshLock('Y');
       document.getElementById('meshLockZ').onclick = () => setMeshLock('Z');
-      document.getElementById('meshResetCam').onclick = () => { orbitTheta = 0.72; orbitPhi = 1.05; orbitRadius = 380; updateMeshCamera(); };
+      document.getElementById('meshRailExplodeBtn').onclick = explodeMeshToBed;
+      document.getElementById('meshRailAssembleBtn').onclick = assembleMesh;
+      document.getElementById('meshTransparentBtn').onclick = () => {
+        meshTransparent = !meshTransparent;
+        applyMeshTransparency();
+      };
+
+      // Reset Camera + Center & Zero Out 3D Model
+      document.getElementById('meshResetCam').onclick = () => {
+        orbitTheta = 0.72; orbitPhi = 1.05; orbitRadius = 380;
+        meshRoot.position.set(0, 0, 0);
+        meshRoot.rotation.set(0, 0, 0);
+        meshRoot.scale.set(1, 1, 1);
+        document.getElementById('meshScaleSlider').value = 1;
+        meshJointDeg = 0;
+        meshArmPivot.rotation.z = 0;
+        document.getElementById('meshJointSlider').value = 0;
+        document.getElementById('meshJointVal').textContent = '0°';
+        assembleMesh();
+        setMeshLock(null);
+        updateMeshCamera();
+        updateMeshReadouts();
+        setStatus('3D Model centered & zeroed', 'bg-cyan-400');
+      };
+
       document.getElementById('meshJointSlider').oninput = (e) => {
         meshJointDeg = Number(e.target.value);
         meshArmPivot.rotation.z = THREE.MathUtils.degToRad(meshJointDeg);
@@ -1675,21 +1934,9 @@
         meshRoot.scale.set(s, s, s);
         updateMeshReadouts();
       };
-      document.getElementById('meshExplodeBtn').onclick = () => {
-        meshArmPivot.rotation.z = 0;
-        meshBase.position.set(-68, 12, 0);
-        meshArmPivot.position.set(0, 0, 0);
-        meshArm.position.set(0, 42, 0);
-        meshCap.position.set(78, 11, 0);
-        updateMeshReadouts();
-      };
-      document.getElementById('meshAssembleBtn').onclick = () => {
-        meshBase.position.set(0, 12, 0);
-        meshArmPivot.position.set(0, 24, 0);
-        meshArm.position.set(0, 42, 0);
-        meshCap.position.set(0, 95, 0);
-        updateMeshReadouts();
-      };
+      document.getElementById('meshExplodeBtn').onclick = explodeMeshToBed;
+      document.getElementById('meshAssembleBtn').onclick = assembleMesh;
+
       const animBtn = document.getElementById('meshAnimateBtn');
       const startAnim = () => {
         if (meshAnimating) return;
@@ -1737,15 +1984,20 @@
 
     // 7. UI NAVIGATION & BACKUP
     const dashEl = document.getElementById('atlasDashboard');
-    function setDashboardOpen(open) { dashEl.classList.toggle('hidden-dash', !open); if (open && !document.getElementById('tab-repeaters').classList.contains('hidden')) ensureRepeatersLoaded().then(() => setTimeout(() => leafletMap && leafletMap.invalidateSize(), 100)); }
+    function setDashboardOpen(open) {
+      dashEl.classList.toggle('hidden-dash', !open);
+      if (open && !document.getElementById('tab-comms').classList.contains('hidden')) ensureRepeatersLoaded().then(() => setTimeout(() => leafletMap && leafletMap.invalidateSize(), 100));
+      if (open && !document.getElementById('tab-board').classList.contains('hidden')) renderMinimap();
+    }
     document.getElementById('dashBtn').addEventListener('click', () => setDashboardOpen(dashEl.classList.contains('hidden-dash')));
     document.getElementById('dashCloseBtn').addEventListener('click', () => setDashboardOpen(false));
     document.querySelectorAll('.wr-tab').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.wr-tab').forEach(b => b.classList.remove('active')); btn.classList.add('active');
-        ['board','repeaters','scripts','mesh','intel'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== btn.dataset.tab));
-        if (btn.dataset.tab === 'repeaters') ensureRepeatersLoaded().then(() => { initLeafletRepeaterMap(); setTimeout(() => leafletMap && leafletMap.invalidateSize(), 120); });
+        ['board','comms','scripts','mesh','intel'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== btn.dataset.tab));
+        if (btn.dataset.tab === 'comms') ensureRepeatersLoaded().then(() => { initLeafletRepeaterMap(); setTimeout(() => leafletMap && leafletMap.invalidateSize(), 120); });
         if (btn.dataset.tab === 'mesh') setTimeout(initMeshForge, 40);
+        if (btn.dataset.tab === 'board') renderMinimap();
       });
     });
     document.querySelectorAll('.scene-btn').forEach(btn => {
@@ -1759,7 +2011,7 @@
     });
     document.getElementById('dashExportBtn').addEventListener('click', () => {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(boardState, null, 2)], { type: 'application/json' }));
-      a.download = `atlas-v36-${activeBoardId}-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      a.download = `atlas-v37-${activeBoardId}-${new Date().toISOString().slice(0, 10)}.json`; a.click();
     });
     document.getElementById('dashImportInput').addEventListener('change', (e) => {
       const f = e.target.files[0]; if (!f) return;
@@ -1795,9 +2047,19 @@
     });
     if (getApiKey()) setStatus('Ready — Tap Atlas to talk', 'bg-emerald-400');
 
-    // 8. AVATAR + GEMINI LIVE API
+    // 8. AVATAR + LANGUAGE STATE + GEMINI LIVE API
     const avatarEl = document.getElementById('atlasAvatar'), homeDockEl = document.getElementById('atlasHomeDock');
     let avatarPos = 'right', avatarScale = parseFloat(localStorage.getItem('atlas_scale') || '1.0'), isSessionActive = false;
+    let preferredLanguage = localStorage.getItem('atlas_lang') || 'English';
+    function setPreferredLanguage(lang) {
+      preferredLanguage = String(lang || 'English').trim();
+      localStorage.setItem('atlas_lang', preferredLanguage);
+      const code = preferredLanguage.slice(0, 2).toUpperCase();
+      document.getElementById('teleLang').textContent = `LANG: ${code}`;
+      setStatus(`Language: ${preferredLanguage}`, 'bg-violet-400');
+    }
+    setPreferredLanguage(preferredLanguage);
+
     function setAvatarScale(v) {
       avatarScale = Math.max(0.4, Math.min(2.4, Number(v) || 1));
       localStorage.setItem('atlas_scale', String(avatarScale));
@@ -1807,7 +2069,7 @@
     setAvatarScale(avatarScale);
     function setAvatarPosition(pos) {
       const p = String(pos || 'right').toLowerCase().replace(/\s+/g, '-');
-      avatarPos = p === 'hide' ? 'home' : p;
+      avatarPos = (p === 'hide' || p === 'off' || p === 'away') ? 'home' : (p === 'show' || p === 'out' || p === 'back') ? 'right' : p;
       avatarEl.className = `pos-${avatarPos}` + (isSessionActive ? ' live-active' : '');
       homeDockEl.classList.toggle('visible', avatarPos === 'home');
     }
@@ -1839,14 +2101,16 @@
           setup: {
             model: "models/gemini-live-1",
             generationConfig: { responseModalities: ["AUDIO"] },
-            systemInstruction: { parts: [{ text: "You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. When asked to build a table, comparison, or structured dataset list, ALWAYS use create_table_card with columns and rows. When asked to resize yourself, call control_avatar with a numeric scale (e.g. 0.6 smaller, 1.5 bigger, 1.0 default). Use find_scientific_paper to locate papers and render Page 1 onto the War Room Board." }] },
+            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. If the user asks you to switch languages (e.g. Spanish, French, Japanese, English), call set_language and immediately continue speaking fluently in that language. When the user casually implies you should go away, hide, get out of the way, head home, or go to your home, call control_avatar with position="home". When the user casually asks you to come back out, show yourself, or return on screen, call control_avatar with position="right". When asked to resize yourself, call control_avatar with a numeric scale (e.g. 0.6 smaller, 1.5 bigger, 1.0 default). When asked what is on the user's calendar or to find a calendar event, call search_calendar_events. When asked to build a table, comparison, or structured dataset list, ALWAYS use create_table_card with columns and rows. Use find_scientific_paper to locate papers and render Page 1 onto the War Room Board.` }] },
             tools: [{ googleSearch: {} }, { functionDeclarations: [
               { name: "fly_to_place", parameters: { type: "OBJECT", properties: { name: { type: "STRING" }, lat: { type: "NUMBER" }, lng: { type: "NUMBER" }, summary: { type: "STRING" } }, required: ["name", "lat", "lng"] } },
               { name: "toggle_layer", parameters: { type: "OBJECT", properties: { layer: { type: "STRING" }, enabled: { type: "BOOLEAN" } }, required: ["layer", "enabled"] } },
-              { name: "control_avatar", parameters: { type: "OBJECT", properties: { position: { type: "STRING" }, scale: { type: "NUMBER" } } } },
+              { name: "control_avatar", description: "Move Atlas on-screen or off-screen (home) or resize her.", parameters: { type: "OBJECT", properties: { position: { type: "STRING" }, scale: { type: "NUMBER" } } } },
+              { name: "set_language", description: "Switch Atlas's active response language mid-session.", parameters: { type: "OBJECT", properties: { language: { type: "STRING" } }, required: ["language"] } },
               { name: "control_ticker", parameters: { type: "OBJECT", properties: { enabled: { type: "BOOLEAN" }, showNews: { type: "BOOLEAN" }, showSports: { type: "BOOLEAN" }, showStocks: { type: "BOOLEAN" } } } },
               { name: "create_table_card", description: "Create a sortable spreadsheet-style table card on the War Room Board.", parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, columns: { type: "ARRAY", items: { type: "STRING" } }, rows: { type: "ARRAY", items: { type: "ARRAY", items: { type: "STRING" } } } }, required: ["title", "columns", "rows"] } },
               { name: "find_scientific_paper", description: "Search arXiv/OpenAlex for a scientific paper and pin its link + Page 1 screenshot to the War Room.", parameters: { type: "OBJECT", properties: { query: { type: "STRING" } }, required: ["query"] } },
+              { name: "search_calendar_events", description: "Read upcoming events or search Google Calendar by keyword or date range.", parameters: { type: "OBJECT", properties: { query: { type: "STRING" }, timeMin: { type: "STRING" }, timeMax: { type: "STRING" }, maxResults: { type: "NUMBER" } } } },
               { name: "add_calendar_event", parameters: { type: "OBJECT", properties: { summary: { type: "STRING" }, startIso: { type: "STRING" } }, required: ["summary", "startIso"] } },
               { name: "add_dashboard_card", parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, summary: { type: "STRING" }, url: { type: "STRING" } }, required: ["title", "summary"] } }
             ]}]
@@ -1858,7 +2122,7 @@
           const source = inputCtx.createMediaStreamSource(micStream); processor = inputCtx.createScriptProcessor(4096, 1, 1);
           source.connect(processor); processor.connect(inputCtx.destination);
           processor.onaudioprocess = (e) => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ realtimeInput: { audio: { data: ab2b64(f32to16k(e.inputBuffer.getChannelData(0), inputCtx.sampleRate)), mimeType: "audio/pcm;rate=16000" } } })); };
-          setStatus('Atlas v36 — Listening', 'bg-emerald-400 animate-pulse');
+          setStatus('Atlas v37 — Listening', 'bg-emerald-400 animate-pulse');
         } catch (_) { setStatus('Mic permission denied', 'bg-rose-500'); endLiveSession(); }
       };
       ws.onmessage = async (event) => {
@@ -1872,9 +2136,11 @@
             if (fc.name === 'fly_to_place') { showPlaceOnGlobe(a.name, a.lat, a.lng, a.summary); responses.push({ id: fc.id, name: fc.name, response: { result: 'Done' } }); }
             else if (fc.name === 'toggle_layer') { await setLayerState(a.layer, a.enabled); responses.push({ id: fc.id, name: fc.name, response: { result: 'Done' } }); }
             else if (fc.name === 'control_avatar') { if (a.position) setAvatarPosition(a.position); if (a.scale != null) setAvatarScale(a.scale); responses.push({ id: fc.id, name: fc.name, response: { result: `Updated position=${avatarPos}, scale=${avatarScale.toFixed(2)}` } }); }
+            else if (fc.name === 'set_language') { setPreferredLanguage(a.language); responses.push({ id: fc.id, name: fc.name, response: { result: `Language switched to ${preferredLanguage}. Continue responding in ${preferredLanguage}.` } }); }
             else if (fc.name === 'control_ticker') { const p = getTickerPrefs(); Object.assign(p, a); saveTickerPrefs(p); await refreshTickerData(); responses.push({ id: fc.id, name: fc.name, response: { result: 'Ticker updated' } }); }
             else if (fc.name === 'create_table_card') { createBoardItem({ type: 'table', title: a.title, columns: a.columns || [], rows: a.rows || [] }); setDashboardOpen(true); responses.push({ id: fc.id, name: fc.name, response: { result: `Created table "${a.title}" on War Room Board.` } }); }
             else if (fc.name === 'find_scientific_paper') { const r = await findScientificPaper(a.query); responses.push({ id: fc.id, name: fc.name, response: { result: r.ok ? `Pinned "${r.title}" to War Room.` : r.error } }); }
+            else if (fc.name === 'search_calendar_events') { const r = await searchGoogleCalendarEvents(a); responses.push({ id: fc.id, name: fc.name, response: { result: r } }); }
             else if (fc.name === 'add_calendar_event') { const r = await addGoogleCalendarEvent(a); responses.push({ id: fc.id, name: fc.name, response: { result: r.ok ? 'Added' : r.error } }); }
             else if (fc.name === 'add_dashboard_card') { createBoardItem({ type: 'intel', title: a.title, summary: a.summary, url: a.url || '' }); setDashboardOpen(true); responses.push({ id: fc.id, name: fc.name, response: { result: 'Pinned' } }); }
           }
