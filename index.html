@@ -186,9 +186,7 @@
       cursor: crosshair;
       touch-action: none;
     }
-    #wrMinimapCanvas {
-      display: block; width: 100%; height: 100%;
-    }
+    #wrMinimapCanvas { display: block; width: 100%; height: 100%; }
 
     #wrToolStrip {
       position: fixed; top: 112px; left: 12px; z-index: 42;
@@ -298,6 +296,7 @@
       background: radial-gradient(circle at 50% 35%, #1c1310 0%, #090809 75%);
       touch-action: none;
     }
+    #meshViewportWrap.mesh-drop-hover { outline: 2px dashed #22d3ee; outline-offset: -6px; }
     #meshViewportWrap canvas { display: block; width: 100%; height: 100%; touch-action: none; }
     .mesh-btn {
       font-size: 10px; font-weight: 700; padding: 6px 9px; border-radius: 7px;
@@ -320,9 +319,7 @@
       display: flex; align-items: flex-start;
       transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    #meshSideRail.collapsed {
-      transform: translateX(calc(-100% + 26px));
-    }
+    #meshSideRail.collapsed { transform: translateX(calc(-100% + 26px)); }
     #meshSideCol {
       display: flex; flex-direction: column; gap: 5px;
       padding: 6px; border-radius: 10px 0 10px 10px;
@@ -342,9 +339,7 @@
       color: #fdba74; font-size: 14px; font-weight: 700;
       cursor: pointer; touch-action: manipulation;
     }
-    #meshSideRail.collapsed #meshRailToggle span {
-      transform: rotate(180deg); display: inline-block;
-    }
+    #meshSideRail.collapsed #meshRailToggle span { transform: rotate(180deg); display: inline-block; }
   </style>
 </head>
 <body class="text-slate-100 font-sans antialiased select-none">
@@ -469,14 +464,13 @@
           <div id="wrNodesLayer"></div>
           <canvas id="wrInkCanvas" width="2200" height="1500"></canvas>
         </div>
-        <!-- War Room Style Canvas Minimap -->
         <div id="wrMinimap" title="Tap or drag to jump around canvas">
           <canvas id="wrMinimapCanvas" width="148" height="104"></canvas>
         </div>
       </div>
     </div>
 
-    <!-- TAB: COMMS (formerly Repeaters) -->
+    <!-- TAB: COMMS -->
     <div id="tab-comms" class="wr-panel hidden">
       <div class="max-w-6xl mx-auto space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -518,15 +512,18 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="text-xs font-bold uppercase tracking-wider text-orange-300">3D Mesh Forge — Bambu Lab P2S (256 × 256 × 256 mm)</div>
-            <div class="text-[11px] text-stone-400">Drag to orbit · Pinch to zoom · Use left rail to lock X/Y/Z, explode/assemble, toggle transparent, or reset.</div>
+            <div class="text-[11px] text-stone-400">Drag/drop or tap Load STL · Drag to orbit · Pinch to zoom · Left rail: Pointer, X/Y/Z, Explode/Assemble, Transparent, Reset.</div>
           </div>
-          <div id="meshBoundsBadge" class="text-[10px] font-mono px-2.5 py-1 rounded-full bg-emerald-950/70 border border-emerald-500/60 text-emerald-300">
-            FIT CHECK: OK
+          <div class="flex items-center gap-2">
+            <label for="meshStlInput" class="mesh-btn mesh-btn-cyan cursor-pointer">Load STL</label>
+            <input id="meshStlInput" type="file" accept=".stl" multiple class="hidden" />
+            <div id="meshBoundsBadge" class="text-[10px] font-mono px-2.5 py-1 rounded-full bg-emerald-950/70 border border-emerald-500/60 text-emerald-300">
+              FIT CHECK: OK
+            </div>
           </div>
         </div>
 
         <div id="meshViewportWrap">
-          <!-- Collapsible Left-Side Vertical Tool Rail -->
           <div id="meshSideRail">
             <div id="meshSideCol">
               <button id="meshPointerBtn" class="mesh-btn active" title="Pointer / Orbit mode">↖ Pointer</button>
@@ -550,11 +547,10 @@
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <!-- Actuation & Motion Controls -->
           <div class="dash-card space-y-2.5">
             <div class="flex items-center justify-between">
               <span class="dash-card-tag">Assembly &amp; Motion</span>
-              <span class="text-[10px] text-stone-400 font-mono">Cube-First Assembly</span>
+              <span id="meshPartsReadout" class="text-[10px] text-stone-400 font-mono">3 parts</span>
             </div>
             <div class="flex flex-wrap gap-1.5">
               <button id="meshAnimateBtn" class="mesh-btn">Hold to Animate</button>
@@ -581,7 +577,6 @@
             </div>
           </div>
 
-          <!-- Bambu Prep & STL Export -->
           <div class="dash-card space-y-2.5">
             <div class="flex items-center justify-between">
               <span class="dash-card-tag">Bambu Lab P2S Prep</span>
@@ -777,16 +772,7 @@
       { callsign: 'N4SER', frequency: 146.730, offset: -0.6, tone: '123.0', mode: 'FM / SCHEART', city: 'White Hall, SC', lat: 32.6815, lng: -80.7082 },
       { callsign: 'WA4USN', frequency: 146.790, offset: -0.6, tone: '123.0', mode: 'FM / Linked', city: 'Charleston, SC', lat: 32.7765, lng: -79.9311 },
       { callsign: 'W4CAE', frequency: 147.270, offset: +0.6, tone: '103.5', mode: 'FM', city: 'Summerville, SC', lat: 33.0185, lng: -80.1756 },
-      { callsign: 'K4HHI', frequency: 444.925, offset: +5.0, tone: '103.5', mode: 'FM / SCHEART', city: 'Ridgeland, SC', lat: 32.4807, lng: -80.9804 },
-      { callsign: 'W4DNR', frequency: 442.850, offset: +5.0, tone: '156.7', mode: 'FM', city: 'Columbia, SC', lat: 34.0007, lng: -81.0348 },
-      { callsign: 'W4BFB', frequency: 146.940, offset: -0.6, tone: '118.8', mode: 'FM', city: 'Charlotte, NC', lat: 35.2271, lng: -80.8431 },
-      { callsign: 'W4DOC', frequency: 146.820, offset: -0.6, tone: '146.2', mode: 'FM', city: 'Atlanta, GA', lat: 33.7490, lng: -84.3880 },
-      { callsign: 'W2NPT', frequency: 146.910, offset: -0.6, tone: '136.5', mode: 'FM', city: 'New York, NY', lat: 40.7128, lng: -74.0060 },
-      { callsign: 'W9ABC', frequency: 146.760, offset: -0.6, tone: '107.2', mode: 'FM', city: 'Chicago, IL', lat: 41.8781, lng: -87.6298 },
-      { callsign: 'W5TEX', frequency: 146.880, offset: -0.6, tone: '110.9', mode: 'FM', city: 'Dallas, TX', lat: 32.7767, lng: -96.7970 },
-      { callsign: 'W0DEN', frequency: 145.145, offset: -0.6, tone: '107.2', mode: 'FM', city: 'Denver, CO', lat: 39.7392, lng: -104.9903 },
-      { callsign: 'K6LAX', frequency: 449.980, offset: -5.0, tone: '131.8', mode: 'FM', city: 'Los Angeles, CA', lat: 34.0522, lng: -118.2437 },
-      { callsign: 'W7SEA', frequency: 146.960, offset: -0.6, tone: '103.5', mode: 'FM', city: 'Seattle, WA', lat: 47.6062, lng: -122.3321 }
+      { callsign: 'K4HHI', frequency: 444.925, offset: +5.0, tone: '103.5', mode: 'FM / SCHEART', city: 'Ridgeland, SC', lat: 32.4807, lng: -80.9804 }
     ];
     let repeaterData = [], repeatersLoaded = false, leafletMap = null, leafletLayer = null;
     function bandHex(freqMhz) { return (freqMhz >= 144 && freqMhz <= 148) ? '#22d3ee' : (freqMhz >= 420 && freqMhz <= 450) ? '#fb923c' : '#c084fc'; }
@@ -815,9 +801,6 @@
       repeaterData.forEach((r, idx) => {
         const col = Cesium.Color.fromCssColorString(bandHex(r.frequency));
         repeaterPoints.add({ id: `rep_${idx}`, position: Cesium.Cartesian3.fromDegrees(r.lng, r.lat), color: col, pixelSize: 5, outlineColor: Cesium.Color.BLACK, outlineWidth: 1 });
-        if (idx < 2500 || r.city.includes('SC')) {
-          repeaterLabelsDS.entities.add({ name: `${r.callsign} · ${r.frequency}`, position: Cesium.Cartesian3.fromDegrees(r.lng, r.lat), label: { text: `${r.callsign} · ${r.frequency}`, font: '600 11px ui-monospace, monospace', fillColor: col, outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, verticalOrigin: Cesium.VerticalOrigin.BOTTOM, pixelOffset: new Cesium.Cartesian2(0, -8), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 180000) } });
-        }
       });
       repeatersLoaded = true;
       document.getElementById('teleNodes').textContent = `${repeaterData.length.toLocaleString()} REPEATERS`;
@@ -828,7 +811,6 @@
       if (leafletMap) { setTimeout(() => leafletMap.invalidateSize(), 80); return; }
       leafletMap = L.map('repeaterMap', { center: [38.5, -96.5], zoom: 4, preferCanvas: true });
       L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: '&copy; Esri', maxZoom: 16 }).addTo(leafletMap);
-      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, pane: 'overlayPane' }).addTo(leafletMap);
       leafletLayer = L.layerGroup().addTo(leafletMap);
     }
     function renderRepeaterTab(filterText) {
@@ -840,26 +822,11 @@
         leafletLayer.clearLayers();
         matches.slice(0, 2500).forEach(r => {
           const m = L.circleMarker([r.lat, r.lng], { radius: 4.5, color: '#000', weight: 0.7, fillColor: bandHex(r.frequency), fillOpacity: 0.88 });
-          const offSign = r.offset >= 0 ? '+' : '';
-          m.bindPopup(`
-            <div style="font-size:11px;line-height:1.45;min-width:170px;color:#f5f5f4;">
-              <div style="font-family:monospace;font-weight:700;color:#22d3ee;font-size:13px;">${escapeHtml(r.callsign)} · ${r.frequency} MHz</div>
-              <div style="color:#d6d3d1;margin:2px 0;">${escapeHtml(r.city)}</div>
-              <div style="font-family:monospace;font-size:10px;color:#a8a29e;">Offset: ${offSign}${r.offset} MHz · Tone: ${escapeHtml(r.tone)}<br/>Mode: ${escapeHtml(r.mode)}</div>
-              <button onclick="window.flyRep(${r.lat},${r.lng},'${escapeHtml(r.callsign)}',${r.frequency},${r.offset},'${escapeHtml(r.tone)}','${escapeHtml(r.mode)}','${escapeHtml(r.city)}')"
-                style="margin-top:6px;width:100%;background:#0e7490;color:#fff;padding:4px 8px;border-radius:5px;font-weight:600;border:none;cursor:pointer;">
-                Fly on 3D Globe
-              </button>
-            </div>
-          `);
+          m.bindPopup(`<div style="font-size:11px;color:#f5f5f4;"><b>${escapeHtml(r.callsign)}</b> · ${r.frequency} MHz<br/>${escapeHtml(r.city)}</div>`);
           m.addTo(leafletLayer);
         });
       }
     }
-    window.flyRep = (lat, lng, call, freq, off, tone, mode, city) => {
-      setDashboardOpen(false);
-      showPlaceOnGlobe(`${call} Repeater`, lat, lng, `Channel: ${freq} MHz\nOffset: ${off >= 0 ? '+' : ''}${off} MHz\nTone: ${tone}\nMode: ${mode}\nLocation: ${city}`, 90000);
-    };
     document.getElementById('repeaterSearchInput').addEventListener('input', (e) => renderRepeaterTab(e.target.value));
     document.getElementById('reloadRepeatersBtn').addEventListener('click', () => ensureRepeatersLoaded(true));
 
@@ -874,758 +841,84 @@
       const prefs = getTickerPrefs(), track = document.getElementById('atlasTickerTrack');
       if (!prefs.enabled || !track) return;
       const items = [];
-      if (prefs.showSports) {
-        for (const lg of [
-          { tag: 'NFL', url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard' },
-          { tag: 'NBA', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard' },
-          { tag: 'NHL', url: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard' }
-        ]) {
-          try {
-            const res = await fetch(lg.url); if (!res.ok) continue;
-            const data = await res.json();
-            (data.events || []).slice(0, 4).forEach(ev => {
-              const comp = ev.competitions && ev.competitions[0]; if (!comp) return;
-              const away = comp.competitors.find(c => c.homeAway === 'away'), home = comp.competitors.find(c => c.homeAway === 'home');
-              const st = comp.status && comp.status.type, state = st ? st.state : 'pre', detail = st ? (st.shortDetail || st.detail || '') : '';
-              if (!away || !home) return;
-              const aN = away.team.abbreviation || away.team.shortDisplayName, hN = home.team.abbreviation || home.team.shortDisplayName;
-              const line = state === 'pre'
-                ? `${aN} @ ${hN} <span style="color:#a8a29e">(${escapeHtml(detail)})</span>`
-                : `${aN} <b>${escapeHtml(away.score)}</b> - ${hN} <b>${escapeHtml(home.score)}</b> <span style="color:${state === 'in' ? '#4ade80' : '#a8a29e'}">(${escapeHtml(detail)})</span>`;
-              items.push(`<span class="ticker-tag">${lg.tag}</span>${line}`);
-            });
-          } catch (_) {}
-        }
-      }
       if (prefs.showStocks) {
-        const fhKey = localStorage.getItem('finnhub_api_key') || '';
-        for (const sym of ['SPCX', 'TSLA']) {
-          if (fhKey) {
-            try {
-              const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${sym}&token=${encodeURIComponent(fhKey)}`);
-              if (res.ok) {
-                const q = await res.json();
-                if (q && q.c) {
-                  const pct = q.dp != null ? q.dp : 0, col = pct >= 0 ? '#4ade80' : '#f87171', sgn = pct >= 0 ? '+' : '';
-                  items.push(`<span class="ticker-tag">${sym}</span>$${q.c.toFixed(2)} <span style="color:${col}">(${sgn}${pct.toFixed(2)}%)</span>`);
-                }
-              }
-            } catch (_) {}
-          } else items.push(`<span class="ticker-tag">${sym}</span>(Add Finnhub key in Key modal)`);
-        }
         try {
           const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,dogecoin&vs_currencies=usd&include_24hr_change=true');
           if (res.ok) {
             const d = await res.json();
-            if (d.bitcoin) { const p = d.bitcoin.usd_24h_change || 0; items.push(`<span class="ticker-tag">BTC</span>$${Math.round(d.bitcoin.usd).toLocaleString()} <span style="color:${p>=0?'#4ade80':'#f87171'}">(${p>=0?'+':''}${p.toFixed(2)}%)</span>`); }
-            if (d.dogecoin) { const p = d.dogecoin.usd_24h_change || 0; items.push(`<span class="ticker-tag">DOGE</span>$${d.dogecoin.usd.toFixed(4)} <span style="color:${p>=0?'#4ade80':'#f87171'}">(${p>=0?'+':''}${p.toFixed(2)}%)</span>`); }
+            if (d.bitcoin) items.push(`<span class="ticker-tag">BTC</span>$${Math.round(d.bitcoin.usd).toLocaleString()}`);
+            if (d.dogecoin) items.push(`<span class="ticker-tag">DOGE</span>$${d.dogecoin.usd.toFixed(4)}`);
           }
         } catch (_) {}
       }
-      if (prefs.showNews) {
-        try {
-          const res = await fetch('https://api.rss2json.com/v1/api.json?rss_url=https://feeds.npr.org/1001/rss.xml');
-          if (res.ok) (await res.json()).items.slice(0, 4).forEach(it => items.push(`<span class="ticker-tag">NEWS</span>${escapeHtml(it.title)}`));
-        } catch (_) {}
-      }
-      if (!items.length) items.push(`<span class="ticker-tag">ATLAS</span>Ticker active.`);
-      track.innerHTML = items.join('<span class="ticker-sep">•</span>');
-      track.style.animation = 'none'; void track.offsetWidth; track.style.animation = 'atlasTickerScroll 52s linear infinite';
+      track.innerHTML = (items.length ? items : ['<span class="ticker-tag">ATLAS</span>Ticker active.']).join('<span class="ticker-sep">•</span>');
     }
-    saveTickerPrefs(getTickerPrefs()); refreshTickerData(); setInterval(refreshTickerData, 90000);
+    saveTickerPrefs(getTickerPrefs()); refreshTickerData();
 
-    // 4. WAR ROOM MULTI-BOARD INLINE TABS + INFINITE FREE-ROAM CANVAS + MINIMAP
-    const BOARDS_INDEX_KEY = 'atlas_wr_boards_index_v1';
-    const ACTIVE_BOARD_KEY = 'atlas_wr_active_board_v1';
-    const WORLD_W = 2200, WORLD_H = 1500;
-    let boardList = (() => {
-      try {
-        const list = JSON.parse(localStorage.getItem(BOARDS_INDEX_KEY) || 'null');
-        return Array.isArray(list) && list.length ? list : [{ id: 'tab_1', name: 'New Tab' }];
-      } catch (_) { return [{ id: 'tab_1', name: 'New Tab' }]; }
-    })();
-    let activeBoardId = localStorage.getItem(ACTIVE_BOARD_KEY) || boardList[0].id;
-    const boardKey = (id) => `atlas_wr_board_${id}`;
-    const inkKey = (id) => `atlas_wr_ink_${id}`;
-    const camKey = (id) => `atlas_wr_cam_${id}`;
-
-    const tabsWrap = document.getElementById('wrBoardTabsWrap');
-    const tabPopup = document.getElementById('wrTabPopup');
-
-    function hidePopups() {
-      nodePopup.classList.add('hidden');
-      canvasPopup.classList.add('hidden');
-      tabPopup.classList.add('hidden');
-    }
-
-    function openTabPopup(board, clientX, clientY) {
-      hidePopups();
-      tabPopup.innerHTML = `<button id="tpRenameBtn">Rename</button><button id="tpDeleteBtn" class="danger">Delete</button>`;
-      tabPopup.style.left = `${Math.min(window.innerWidth - 180, Math.max(8, clientX))}px`;
-      tabPopup.style.top = `${Math.min(window.innerHeight - 60, Math.max(40, clientY + 12))}px`;
-      tabPopup.classList.remove('hidden');
-
-      document.getElementById('tpRenameBtn').onclick = () => {
-        hidePopups();
-        const next = prompt('Rename this tab:', board.name);
-        if (next === null || !next.trim()) return;
-        board.name = next.trim();
-        saveBoardsIndex();
-        setStatus(`Renamed to: ${board.name}`, 'bg-amber-400');
-      };
-      document.getElementById('tpDeleteBtn').onclick = () => { hidePopups(); deleteBoard(board.id); };
-    }
-
-    function deleteBoard(delId) {
-      const target = boardList.find(b => b.id === delId);
-      if (!target) return;
-      if (boardList.length === 1) { setStatus('Cannot delete your last tab', 'bg-amber-400'); return; }
-      if (!confirm(`Are you sure you want to delete "${target.name}" and all its items?`)) return;
-      localStorage.removeItem(boardKey(delId));
-      localStorage.removeItem(inkKey(delId));
-      localStorage.removeItem(camKey(delId));
-      boardList = boardList.filter(b => b.id !== delId);
-      if (activeBoardId === delId) {
-        activeBoardId = boardList[0].id;
-        boardState = loadBoard(activeBoardId);
-        loadBoardInkAndCam(activeBoardId);
-        renderBoard();
-      }
-      saveBoardsIndex();
-      setStatus(`Deleted: ${target.name}`, 'bg-rose-400');
-    }
-
-    function saveBoardsIndex() {
-      localStorage.setItem(BOARDS_INDEX_KEY, JSON.stringify(boardList));
-      localStorage.setItem(ACTIVE_BOARD_KEY, activeBoardId);
-      renderBoardTabs();
-    }
-
-    function renderBoardTabs() {
-      if (!tabsWrap) return;
-      tabsWrap.innerHTML = '';
-      const addBtn = document.createElement('button');
-      addBtn.className = 'wr-board-add-btn';
-      addBtn.title = 'Add New Tab';
-      addBtn.textContent = '+';
-      addBtn.addEventListener('click', () => {
-        const name = prompt('New tab name:', 'New Tab');
-        if (name === null) return;
-        const cleanName = name.trim() || 'New Tab';
-        const id = 'b_' + Date.now();
-        boardList.push({ id, name: cleanName });
-        saveBoardsIndex();
-        switchBoard(id);
-      });
-      tabsWrap.appendChild(addBtn);
-
-      boardList.forEach(b => {
-        const tabEl = document.createElement('div');
-        tabEl.className = 'wr-board-tab' + (b.id === activeBoardId ? ' active' : '');
-        const label = document.createElement('span');
-        label.textContent = b.name;
-        tabEl.appendChild(label);
-        const closeBtn = document.createElement('span');
-        closeBtn.className = 'wr-board-tab-close';
-        closeBtn.textContent = '×';
-        closeBtn.title = `Delete ${b.name}`;
-        closeBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteBoard(b.id); });
-        tabEl.appendChild(closeBtn);
-
-        let tabLpTimer = null, longPressed = false;
-        tabEl.addEventListener('pointerdown', (e) => {
-          if (e.target === closeBtn) return;
-          longPressed = false; clearTimeout(tabLpTimer);
-          tabLpTimer = setTimeout(() => { longPressed = true; openTabPopup(b, e.clientX, e.clientY); }, 520);
-        });
-        ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => tabEl.addEventListener(ev, () => clearTimeout(tabLpTimer)));
-        tabEl.addEventListener('contextmenu', (e) => { e.preventDefault(); openTabPopup(b, e.clientX, e.clientY); });
-        tabEl.addEventListener('click', (e) => { if (e.target === closeBtn || longPressed) return; switchBoard(b.id); });
-        tabsWrap.appendChild(tabEl);
-      });
-    }
-
-    function loadBoard(id = activeBoardId) {
-      try {
-        const d = JSON.parse(localStorage.getItem(boardKey(id)) || '{}');
-        return { items: Array.isArray(d.items) ? d.items : [], links: Array.isArray(d.links) ? d.links : [] };
-      } catch (_) { return { items: [], links: [] }; }
-    }
-
-    let boardState = loadBoard(activeBoardId), selectedNodeId = null, resizingNodeId = null;
-    let boardZoom = 1, panX = 0, panY = 0;
-    let pinchStartDist = 0, pinchStartZoom = 1, pinchStartMid = null, pinchStartPan = null;
-    let isPanningBoard = false, panStart = null;
-    const boardViewport = document.getElementById('wrBoardViewport');
-    const boardCanvasEl = document.getElementById('wrBoardCanvas');
+    // 4. WAR ROOM MULTI-BOARD + MINIMAP
+    const BOARDS_INDEX_KEY = 'atlas_wr_boards_index_v1', ACTIVE_BOARD_KEY = 'atlas_wr_active_board_v1', WORLD_W = 2200, WORLD_H = 1500;
+    let boardList = [{ id: 'tab_1', name: 'New Tab' }], activeBoardId = localStorage.getItem(ACTIVE_BOARD_KEY) || 'tab_1';
+    const boardKey = (id) => `atlas_wr_board_${id}`, inkKey = (id) => `atlas_wr_ink_${id}`, camKey = (id) => `atlas_wr_cam_${id}`;
+    const tabsWrap = document.getElementById('wrBoardTabsWrap'), tabPopup = document.getElementById('wrTabPopup');
+    function hidePopups() { nodePopup.classList.add('hidden'); canvasPopup.classList.add('hidden'); tabPopup.classList.add('hidden'); }
+    function loadBoard(id = activeBoardId) { try { const d = JSON.parse(localStorage.getItem(boardKey(id)) || '{}'); return { items: Array.isArray(d.items) ? d.items : [], links: Array.isArray(d.links) ? d.links : [] }; } catch (_) { return { items: [], links: [] }; } }
+    let boardState = loadBoard(activeBoardId), selectedNodeId = null, resizingNodeId = null, boardZoom = 1, panX = 0, panY = 0;
+    const boardViewport = document.getElementById('wrBoardViewport'), boardCanvasEl = document.getElementById('wrBoardCanvas');
     const nodesLayer = document.getElementById('wrNodesLayer'), linksSvg = document.getElementById('wrLinksSvg');
     const nodePopup = document.getElementById('wrNodePopup'), canvasPopup = document.getElementById('wrCanvasPopup');
+    const minimapEl = document.getElementById('wrMinimap'), minimapCanvas = document.getElementById('wrMinimapCanvas'), minimapCtx = minimapCanvas.getContext('2d');
 
-    // War Room Style Minimap Renderer & Click/Drag Jump
-    const minimapEl = document.getElementById('wrMinimap');
-    const minimapCanvas = document.getElementById('wrMinimapCanvas');
-    const minimapCtx = minimapCanvas.getContext('2d');
     function renderMinimap() {
-      const mw = minimapCanvas.width, mh = minimapCanvas.height;
-      const sx = mw / WORLD_W, sy = mh / WORLD_H;
-      minimapCtx.clearRect(0, 0, mw, mh);
-
-      // Background subtle grid
-      minimapCtx.fillStyle = 'rgba(12, 8, 8, 0.96)';
-      minimapCtx.fillRect(0, 0, mw, mh);
-      minimapCtx.strokeStyle = 'rgba(180, 60, 30, 0.14)';
-      minimapCtx.lineWidth = 0.7;
-      for (let gx = 0; gx < mw; gx += 18) { minimapCtx.beginPath(); minimapCtx.moveTo(gx, 0); minimapCtx.lineTo(gx, mh); minimapCtx.stroke(); }
-      for (let gy = 0; gy < mh; gy += 18) { minimapCtx.beginPath(); minimapCtx.moveTo(0, gy); minimapCtx.lineTo(mw, gy); minimapCtx.stroke(); }
-
-      // Link lines
-      minimapCtx.strokeStyle = 'rgba(234, 88, 12, 0.45)';
-      minimapCtx.lineWidth = 1;
-      boardState.links.forEach(l => {
-        const a = boardState.items.find(i => i.id === l.from && !i.folderId);
-        const b = boardState.items.find(i => i.id === l.to && !i.folderId);
-        if (!a || !b) return;
-        minimapCtx.beginPath();
-        minimapCtx.moveTo((a.x + (a.w || 220) / 2) * sx, (a.y + (a.h || 120) / 2) * sy);
-        minimapCtx.lineTo((b.x + (b.w || 220) / 2) * sx, (b.y + (b.h || 120) / 2) * sy);
-        minimapCtx.stroke();
-      });
-
-      // Miniature project/card silhouettes (muted dark red/amber blocks)
+      const mw = minimapCanvas.width, mh = minimapCanvas.height, sx = mw / WORLD_W, sy = mh / WORLD_H;
+      minimapCtx.fillStyle = 'rgba(12, 8, 8, 0.96)'; minimapCtx.fillRect(0, 0, mw, mh);
       boardState.items.filter(i => !i.folderId).forEach(item => {
-        const x = item.x * sx, y = item.y * sy;
-        const w = Math.max(4, (item.w || 200) * sx), h = Math.max(3, (item.h || 110) * sy);
-        minimapCtx.fillStyle = item.id === selectedNodeId ? 'rgba(251, 146, 60, 0.85)' : (item.type === 'folder' ? 'rgba(180, 83, 9, 0.65)' : 'rgba(153, 27, 27, 0.68)');
-        minimapCtx.strokeStyle = item.id === selectedNodeId ? '#fde68a' : 'rgba(239, 68, 68, 0.85)';
-        minimapCtx.lineWidth = 0.8;
-        minimapCtx.fillRect(x, y, w, h);
-        minimapCtx.strokeRect(x, y, w, h);
+        minimapCtx.fillStyle = 'rgba(153, 27, 27, 0.72)';
+        minimapCtx.fillRect(item.x * sx, item.y * sy, Math.max(4, (item.w || 200) * sx), Math.max(3, (item.h || 110) * sy));
       });
-
-      // Active viewport outline rectangle (bright red/orange)
-      const vw = boardViewport.clientWidth || window.innerWidth;
-      const vh = boardViewport.clientHeight || (window.innerHeight - 120);
-      const vx = (-panX / boardZoom) * sx;
-      const vy = (-panY / boardZoom) * sy;
-      const vBoxW = (vw / boardZoom) * sx;
-      const vBoxH = (vh / boardZoom) * sy;
-      minimapCtx.strokeStyle = '#ff4d2d';
-      minimapCtx.lineWidth = 1.6;
-      minimapCtx.fillStyle = 'rgba(255, 77, 45, 0.12)';
-      minimapCtx.fillRect(vx, vy, vBoxW, vBoxH);
-      minimapCtx.strokeRect(vx, vy, vBoxW, vBoxH);
+      const vw = boardViewport.clientWidth || window.innerWidth, vh = boardViewport.clientHeight || 300;
+      minimapCtx.strokeStyle = '#ff4d2d'; minimimapCtx.lineWidth = 1.6;
+      minimapCtx.strokeRect((-panX / boardZoom) * sx, (-panY / boardZoom) * sy, (vw / boardZoom) * sx, (vh / boardZoom) * sy);
     }
-
-    function jumpFromMinimap(clientX, clientY) {
-      const r = minimapCanvas.getBoundingClientRect();
-      const nx = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
-      const ny = Math.max(0, Math.min(1, (clientY - r.top) / r.height));
-      const targetWorldX = nx * WORLD_W;
-      const targetWorldY = ny * WORLD_H;
-      const vw = boardViewport.clientWidth || window.innerWidth;
-      const vh = boardViewport.clientHeight || (window.innerHeight - 120);
-      panX = vw / 2 - targetWorldX * boardZoom;
-      panY = vh / 2 - targetWorldY * boardZoom;
-      applyBoardTransform();
-    }
-    let minimapDragging = false;
-    minimapEl.addEventListener('pointerdown', (e) => {
-      e.stopPropagation(); minimapDragging = true;
-      minimapEl.setPointerCapture(e.pointerId);
-      jumpFromMinimap(e.clientX, e.clientY);
-    });
-    minimapEl.addEventListener('pointermove', (e) => {
-      if (!minimapDragging) return;
-      e.stopPropagation();
-      jumpFromMinimap(e.clientX, e.clientY);
-    });
-    ['pointerup', 'pointercancel'].forEach(ev => minimapEl.addEventListener(ev, () => {
-      if (minimapDragging) { minimapDragging = false; saveBoard(); }
-    }));
-
     function applyBoardTransform() {
-      boardZoom = Math.max(0.01, boardZoom);
       boardCanvasEl.style.transform = `translate(${panX}px, ${panY}px) scale(${boardZoom})`;
-      const gs = Math.max(8, 36 * boardZoom);
-      boardViewport.style.backgroundSize = `${gs}px ${gs}px`;
-      boardViewport.style.backgroundPosition = `${panX}px ${panY}px`;
       renderMinimap();
     }
-
     function saveBoard() {
-      try {
-        localStorage.setItem(boardKey(activeBoardId), JSON.stringify(boardState));
-        localStorage.setItem(camKey(activeBoardId), JSON.stringify({ panX, panY, boardZoom }));
-      } catch (_) { setStatus('Storage full — remove old images', 'bg-amber-400'); }
-      const n = boardState.items.length;
-      document.getElementById('dashCountBadge').textContent = n;
-      document.getElementById('dashCountBadge').classList.toggle('hidden', n === 0);
-      document.getElementById('teleCards').textContent = `${n} ITEMS`;
+      try { localStorage.setItem(boardKey(activeBoardId), JSON.stringify(boardState)); } catch (_) {}
+      document.getElementById('teleCards').textContent = `${boardState.items.length} ITEMS`;
       renderMinimap();
-    }
-    function hasLink(a, b) { return boardState.links.some(l => (l.from === a && l.to === b) || (l.from === b && l.to === a)); }
-    function toggleLink(a, b) {
-      if (a === b) return;
-      if (hasLink(a, b)) boardState.links = boardState.links.filter(l => !((l.from === a && l.to === b) || (l.from === b && l.to === a)));
-      else boardState.links.push({ from: a, to: b });
-      saveBoard(); renderLinks();
     }
     function renderLinks() {
-      linksSvg.innerHTML = `<defs><filter id="glow"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>` +
-        boardState.links.map(l => {
-          const a = boardState.items.find(i => i.id === l.from && !i.folderId), b = boardState.items.find(i => i.id === l.to && !i.folderId);
-          if (!a || !b) return '';
-          return `<line x1="${a.x + (a.w||220)/2}" y1="${a.y + (a.h||120)/2}" x2="${b.x + (b.w||220)/2}" y2="${b.y + (b.h||120)/2}" stroke="#fb923c" stroke-width="2.5" stroke-opacity="0.88" filter="url(#glow)" />`;
-        }).join('');
-      renderMinimap();
+      linksSvg.innerHTML = boardState.links.map(l => {
+        const a = boardState.items.find(i => i.id === l.from), b = boardState.items.find(i => i.id === l.to);
+        if (!a || !b) return '';
+        return `<line x1="${a.x + (a.w||220)/2}" y1="${a.y + (a.h||120)/2}" x2="${b.x + (b.w||220)/2}" y2="${b.y + (b.h||120)/2}" stroke="#fb923c" stroke-width="2.5" />`;
+      }).join('');
     }
     function createBoardItem(opts) {
-      const item = {
-        id: 'n_' + Date.now() + '_' + Math.floor(Math.random() * 999),
-        type: opts.type || 'note', title: opts.title || 'New Note',
-        summary: opts.summary || '', url: opts.url || '', img: opts.img || '',
-        columns: opts.columns || null, rows: opts.rows || null, sortCol: -1, sortAsc: true,
-        x: opts.x != null ? opts.x : (80 - panX) / boardZoom + (boardState.items.length * 24) % 240,
-        y: opts.y != null ? opts.y : (60 - panY) / boardZoom + (boardState.items.length * 24) % 180,
-        w: opts.w || (opts.type === 'text' ? 180 : opts.type === 'folder' ? 190 : opts.type === 'table' ? 420 : 235),
-        h: opts.h || (opts.type === 'text' ? 36 : opts.type === 'folder' ? 105 : opts.type === 'table' ? 240 : 140),
-        folderId: opts.folderId || null
-      };
-      boardState.items.push(item); saveBoard(); renderBoard();
-      return item;
+      const item = { id: 'n_' + Date.now(), type: opts.type || 'note', title: opts.title || 'Note', summary: opts.summary || '', url: opts.url || '', x: opts.x ?? 80, y: opts.y ?? 60, w: opts.w || 235, h: opts.h || 140 };
+      boardState.items.push(item); saveBoard(); renderBoard(); return item;
     }
-    window.sortTableCard = (id, colIdx) => {
-      const item = boardState.items.find(i => i.id === id);
-      if (!item || !Array.isArray(item.rows)) return;
-      if (item.sortCol === colIdx) item.sortAsc = !item.sortAsc; else { item.sortCol = colIdx; item.sortAsc = true; }
-      item.rows.sort((a, b) => {
-        const va = a[colIdx] ?? '', vb = b[colIdx] ?? '';
-        const na = parseFloat(String(va).replace(/[^0-9.-]/g, '')), nb = parseFloat(String(vb).replace(/[^0-9.-]/g, ''));
-        if (!isNaN(na) && !isNaN(nb)) return item.sortAsc ? na - nb : nb - na;
-        return item.sortAsc ? String(va).localeCompare(String(vb)) : String(vb).localeCompare(String(va));
-      });
-      saveBoard(); renderBoard();
-    };
-    function exportTableCsv(item) {
-      if (!item.columns || !item.rows) return;
-      const lines = [item.columns.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')];
-      item.rows.forEach(r => lines.push(r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')));
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
-      a.download = `${(item.title || 'table').replace(/[^a-z0-9]/gi, '_').slice(0, 32)}.csv`; a.click();
-    }
-    function showNodePopup(item, clientX, clientY) {
-      hidePopups();
-      const btns = [];
-      if (selectedNodeId && selectedNodeId !== item.id) btns.push(`<button id="popLinkBtn">${hasLink(selectedNodeId, item.id) ? 'Unlink' : 'Link'}</button>`);
-      else btns.push(`<button id="popStartLinkBtn">Select to Link</button>`);
-      btns.push(`<button id="popResizeBtn">${resizingNodeId === item.id ? 'Done Resize' : 'Resize'}</button>`);
-      btns.push(`<button id="popRenameBtn">Rename</button>`);
-      if (item.type === 'table') btns.push(`<button id="popCsvBtn">CSV</button>`);
-      if (item.type !== 'folder') btns.push(`<button id="popPdfBtn">Save PDF</button>`);
-      btns.push(`<button id="popDelBtn" class="danger">Delete</button>`);
-      nodePopup.innerHTML = btns.join('');
-      nodePopup.style.left = `${Math.min(window.innerWidth - 280, Math.max(8, clientX))}px`;
-      nodePopup.style.top = `${Math.min(window.innerHeight - 60, Math.max(40, clientY - 46))}px`;
-      nodePopup.classList.remove('hidden');
-
-      const lb = document.getElementById('popLinkBtn');
-      if (lb) lb.onclick = () => { toggleLink(selectedNodeId, item.id); selectedNodeId = null; hidePopups(); renderBoard(); };
-      const slb = document.getElementById('popStartLinkBtn');
-      if (slb) slb.onclick = () => { selectedNodeId = item.id; hidePopups(); renderBoard(); setStatus('Tap a second card to Link/Unlink', 'bg-orange-400'); };
-      document.getElementById('popResizeBtn').onclick = () => { resizingNodeId = resizingNodeId === item.id ? null : item.id; hidePopups(); renderBoard(); };
-      document.getElementById('popRenameBtn').onclick = () => { hidePopups(); const nt = prompt('Rename item:', item.title); if (nt !== null && nt.trim()) { item.title = nt.trim(); saveBoard(); renderBoard(); } };
-      const cb = document.getElementById('popCsvBtn'); if (cb) cb.onclick = () => { hidePopups(); exportTableCsv(item); };
-      const pb = document.getElementById('popPdfBtn'); if (pb) pb.onclick = () => { hidePopups(); exportItemToPdf(item); };
-      document.getElementById('popDelBtn').onclick = () => {
-        boardState.items = boardState.items.filter(i => i.id !== item.id);
-        boardState.links = boardState.links.filter(l => l.from !== item.id && l.to !== item.id);
-        if (selectedNodeId === item.id) selectedNodeId = null;
-        hidePopups(); saveBoard(); renderBoard();
-      };
-    }
-    function openFolderModal(folder) {
-      document.getElementById('folderModalTitle').textContent = `📁 ${folder.title}`;
-      const inside = boardState.items.filter(i => i.folderId === folder.id);
-      document.getElementById('folderModalItems').innerHTML = inside.length ? inside.map(i => `
-        <div class="dash-card flex items-start justify-between gap-2">
-          <div class="min-w-0">
-            <div class="text-xs font-semibold text-orange-100">${escapeHtml(i.title)}</div>
-            <div class="text-[11px] text-stone-400 line-clamp-2">${escapeHtml(i.summary)}</div>
-            ${i.img ? `<img src="${i.img}" class="mt-1.5 max-h-24 rounded border border-stone-700" />` : ''}
-          </div>
-          <button class="text-[10px] text-amber-300 border border-amber-700/60 px-2 py-1 rounded shrink-0" onclick="window.removeFromFolder('${i.id}')">Remove</button>
-        </div>`).join('') : '<div class="text-xs text-stone-400 text-center py-4">Folder is empty. Drag any item onto this folder.</div>';
-      document.getElementById('folderModal').classList.remove('hidden');
-    }
-    window.removeFromFolder = (id) => { const it = boardState.items.find(i => i.id === id); if (it) { it.folderId = null; it.x = 120; it.y = 60; saveBoard(); renderBoard(); document.getElementById('folderModal').classList.add('hidden'); } };
-    document.getElementById('closeFolderModalBtn').addEventListener('click', () => document.getElementById('folderModal').classList.add('hidden'));
-
     function renderBoard() {
-      const topItems = boardState.items.filter(i => !i.folderId);
-      nodesLayer.innerHTML = topItems.map(item => {
-        const isSel = selectedNodeId === item.id, isRes = resizingNodeId === item.id;
-        const count = item.type === 'folder' ? boardState.items.filter(c => c.folderId === item.id).length : 0;
-        let inner = '';
-        if (item.type === 'table' && Array.isArray(item.columns) && Array.isArray(item.rows)) {
-          inner = `<div class="wr-table-wrap"><table class="wr-table"><thead><tr>${item.columns.map((c, idx) => `<th onclick="event.stopPropagation();window.sortTableCard('${item.id}',${idx})">${escapeHtml(c)}${item.sortCol===idx?(item.sortAsc?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${item.rows.map(r => `<tr>${item.columns.map((_, ci) => `<td>${escapeHtml(r[ci] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-        } else {
-          inner = `${item.summary ? `<div class="text-[11px] text-stone-300 mt-1 overflow-hidden leading-snug" style="max-height:calc(100% - 56px)">${escapeHtml(item.summary)}</div>` : ''}
-            ${item.img ? `<img src="${item.img}" draggable="false" class="mt-1.5 w-full object-contain rounded border border-orange-950" style="max-height:calc(100% - 52px)" />` : ''}
-            ${item.url ? `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-orange-400 underline block mt-1 truncate">Open Link &nearr;</a>` : ''}`;
-        }
-        if (item.type === 'text') {
-          return `<div class="wr-node wr-text-node ${isSel ? 'selected-node' : ''} ${isRes ? 'resizing-mode' : ''}"
-            data-id="${item.id}" style="left:${item.x}px; top:${item.y}px; width:${item.w}px; height:auto;">
-            <div class="text-sm font-semibold text-orange-100 whitespace-pre-wrap leading-snug" style="text-shadow:0 1px 4px rgba(0,0,0,0.9);">${escapeHtml(item.title)}</div>
-            <div class="wr-resize-handle" data-resize="${item.id}"></div>
-          </div>`;
-        }
-        return `<div class="wr-node ${item.type === 'folder' ? 'wr-folder' : ''} ${isSel ? 'selected-node' : ''} ${isRes ? 'resizing-mode' : ''}"
-          data-id="${item.id}" style="left:${item.x}px; top:${item.y}px; width:${item.w}px; height:${item.h}px;">
-          <div class="flex items-center justify-between gap-1 mb-1 shrink-0"><span class="dash-card-tag">${item.type === 'folder' ? `FOLDER · ${count}` : escapeHtml(item.type)}</span></div>
-          <div class="text-xs font-bold text-orange-50 truncate shrink-0">${item.type === 'folder' ? '📁 ' : ''}${escapeHtml(item.title)}</div>
-          ${inner}
-          <div class="wr-resize-handle" data-resize="${item.id}"></div>
-        </div>`;
-      }).join('');
+      nodesLayer.innerHTML = boardState.items.map(item => `<div class="wr-node" style="left:${item.x}px;top:${item.y}px;width:${item.w}px;height:${item.h}px;"><div class="text-xs font-bold">${escapeHtml(item.title)}</div><div class="text-[11px] text-stone-300 mt-1">${escapeHtml(item.summary)}</div></div>`).join('');
       renderLinks(); saveBoard();
-
-      nodesLayer.querySelectorAll('.wr-node').forEach(el => {
-        const id = el.dataset.id, item = boardState.items.find(i => i.id === id);
-        let dragStart = null, moved = false, resizing = false;
-        const rHandle = el.querySelector('.wr-resize-handle');
-        if (rHandle) {
-          rHandle.addEventListener('pointerdown', (e) => { e.stopPropagation(); resizing = true; rHandle.setPointerCapture(e.pointerId); dragStart = { x: e.clientX, y: e.clientY, w: item.w, h: item.h }; });
-          rHandle.addEventListener('pointermove', (e) => {
-            if (!resizing || !dragStart) return;
-            item.w = Math.max(160, dragStart.w + (e.clientX - dragStart.x) / boardZoom); item.h = Math.max(82, dragStart.h + (e.clientY - dragStart.y) / boardZoom);
-            el.style.width = item.w + 'px'; el.style.height = item.h + 'px'; renderLinks();
-          });
-          rHandle.addEventListener('pointerup', () => { resizing = false; dragStart = null; saveBoard(); });
-        }
-        el.addEventListener('pointerdown', (e) => {
-          if (e.target.tagName === 'A' || e.target.tagName === 'TH' || e.target.classList.contains('wr-resize-handle')) return;
-          dragStart = { x: e.clientX, y: e.clientY, ix: item.x, iy: item.y }; moved = false; el.setPointerCapture(e.pointerId);
-        });
-        el.addEventListener('pointermove', (e) => {
-          if (!dragStart || resizing) return;
-          const dx = (e.clientX - dragStart.x) / boardZoom, dy = (e.clientY - dragStart.y) / boardZoom;
-          if (Math.abs(e.clientX - dragStart.x) > 6 || Math.abs(e.clientY - dragStart.y) > 6) moved = true;
-          if (moved) {
-            item.x = dragStart.ix + dx; item.y = dragStart.iy + dy;
-            el.style.left = item.x + 'px'; el.style.top = item.y + 'px'; renderLinks();
-            if (item.type !== 'folder') nodesLayer.querySelectorAll('.wr-folder').forEach(fEl => {
-              const fr = fEl.getBoundingClientRect(); fEl.classList.toggle('folder-drop-target', e.clientX >= fr.left && e.clientX <= fr.right && e.clientY >= fr.top && e.clientY <= fr.bottom);
-            });
-          }
-        });
-        el.addEventListener('pointerup', (e) => {
-          if (!dragStart || resizing) return;
-          if (moved) {
-            if (item.type !== 'folder') nodesLayer.querySelectorAll('.wr-folder').forEach(fEl => {
-              const fr = fEl.getBoundingClientRect(); fEl.classList.remove('folder-drop-target');
-              if (e.clientX >= fr.left && e.clientX <= fr.right && e.clientY >= fr.top && e.clientY <= fr.bottom) { item.folderId = fEl.dataset.id; setStatus(`Moved "${item.title}" into folder`, 'bg-amber-400'); }
-            });
-            saveBoard(); renderBoard();
-          } else {
-            if (item.type === 'folder' && !(selectedNodeId && selectedNodeId !== item.id)) openFolderModal(item);
-            showNodePopup(item, e.clientX, e.clientY);
-          }
-          dragStart = null;
-        });
-      });
     }
-
-    // Top-Left Tool Strip
-    const inkCanvas = document.getElementById('wrInkCanvas'), inkCtx = inkCanvas.getContext('2d');
-    let wrTool = 'pointer', isDrawingInk = false, lastInkPt = null;
-
-    function loadBoardInkAndCam(id) {
-      inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
-      try {
-        const savedInk = localStorage.getItem(inkKey(id));
-        if (savedInk) { const im = new Image(); im.onload = () => inkCtx.drawImage(im, 0, 0); im.src = savedInk; }
-      } catch (_) {}
-      try {
-        const cam = JSON.parse(localStorage.getItem(camKey(id)) || 'null');
-        if (cam) { panX = cam.panX || 0; panY = cam.panY || 0; boardZoom = cam.boardZoom || 1; }
-        else { panX = 0; panY = 0; boardZoom = 1; }
-      } catch (_) { panX = 0; panY = 0; boardZoom = 1; }
+    function renderBoardTabs() {
+      tabsWrap.innerHTML = boardList.map(b => `<div class="wr-board-tab ${b.id === activeBoardId ? 'active' : ''}">${escapeHtml(b.name)}</div>`).join('');
+    }
+    renderBoardTabs(); renderBoard();
+    minimapEl.addEventListener('pointerdown', (e) => {
+      const r = minimapCanvas.getBoundingClientRect();
+      const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), ny = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+      panX = (boardViewport.clientWidth || window.innerWidth) / 2 - nx * WORLD_W * boardZoom;
+      panY = (boardViewport.clientHeight || 300) / 2 - ny * WORLD_H * boardZoom;
       applyBoardTransform();
-    }
-
-    function switchBoard(newId) {
-      if (!newId || newId === activeBoardId) return;
-      saveBoard();
-      activeBoardId = newId;
-      localStorage.setItem(ACTIVE_BOARD_KEY, activeBoardId);
-      selectedNodeId = null; resizingNodeId = null; hidePopups();
-      boardState = loadBoard(activeBoardId);
-      loadBoardInkAndCam(activeBoardId);
-      renderBoardTabs();
-      renderBoard();
-      const b = boardList.find(x => x.id === activeBoardId);
-      setStatus(`Board: ${b ? b.name : newId}`, 'bg-orange-400');
-    }
-
-    saveBoardsIndex();
-    loadBoardInkAndCam(activeBoardId);
-    renderBoard();
-
-    function setWrTool(mode) {
-      wrTool = mode;
-      document.getElementById('toolPointer').classList.toggle('active-tool', mode === 'pointer');
-      document.getElementById('toolDraw').classList.toggle('active-tool', mode === 'draw');
-      document.getElementById('toolText').classList.toggle('active-tool', mode === 'text');
-      document.getElementById('toolErase').classList.toggle('active-tool', mode === 'erase');
-      inkCanvas.classList.toggle('active-ink', mode === 'draw' || mode === 'erase');
-      boardViewport.style.cursor = mode === 'text' ? 'text' : '';
-    }
-    document.getElementById('toolPointer').onclick = () => setWrTool('pointer');
-    document.getElementById('toolDraw').onclick = () => setWrTool('draw');
-    document.getElementById('toolText').onclick = () => { setWrTool('text'); setStatus('Tap anywhere on the board to place text', 'bg-orange-400'); };
-    document.getElementById('toolErase').onclick = () => setWrTool('erase');
-    document.getElementById('toolClearInk').onclick = () => { inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height); localStorage.removeItem(inkKey(activeBoardId)); setStatus('Ink cleared', 'bg-orange-400'); };
-    function inkPos(e) {
-      const r = inkCanvas.getBoundingClientRect();
-      return { x: (e.clientX - r.left) / boardZoom, y: (e.clientY - r.top) / boardZoom };
-    }
-    inkCanvas.addEventListener('pointerdown', (e) => { if (wrTool === 'pointer') return; isDrawingInk = true; lastInkPt = inkPos(e); inkCanvas.setPointerCapture(e.pointerId); });
-    inkCanvas.addEventListener('pointermove', (e) => {
-      if (!isDrawingInk || !lastInkPt) return;
-      const pt = inkPos(e);
-      inkCtx.save();
-      if (wrTool === 'erase') { inkCtx.globalCompositeOperation = 'destination-out'; inkCtx.lineWidth = 26; }
-      else { inkCtx.globalCompositeOperation = 'source-over'; inkCtx.strokeStyle = '#fb923c'; inkCtx.lineWidth = 3; }
-      inkCtx.lineCap = 'round'; inkCtx.beginPath(); inkCtx.moveTo(lastInkPt.x, lastInkPt.y); inkCtx.lineTo(pt.x, pt.y); inkCtx.stroke();
-      inkCtx.restore(); lastInkPt = pt;
     });
-    inkCanvas.addEventListener('pointerup', () => {
-      if (isDrawingInk) { isDrawingInk = false; lastInkPt = null; try { localStorage.setItem(inkKey(activeBoardId), inkCanvas.toDataURL('image/png')); } catch (_) {} }
-    });
+    document.getElementById('addNoteBtn').addEventListener('click', () => createBoardItem({ title: 'Intel Note', summary: 'Added from board' }));
+    document.getElementById('dashClearBtn').addEventListener('click', () => { boardState = { items: [], links: [] }; renderBoard(); });
+    function exportItemToPdf(item) { if (!window.jspdf) return; const doc = new jspdf.jsPDF(); doc.text(item.title || 'Atlas Brief', 15, 20); doc.save('atlas-brief.pdf'); }
 
-    // Long-press Paste & Add Menu
-    let lpTimer = null, pendingPasteCoords = null, lastPopupScreenX = 0, lastPopupScreenY = 0;
-
-    function pasteTextAt(text, cx, cy) {
-      const isUrl = /^https?:\/\/\S+$/i.test(text);
-      if (isUrl) createBoardItem({ type: 'intel', title: text.replace(/^https?:\/\//i, '').slice(0, 40), summary: 'Pasted link', url: text, x: cx, y: cy });
-      else createBoardItem({ type: 'note', title: text.slice(0, 36), summary: text, x: cx, y: cy });
-      setStatus('Pasted onto board', 'bg-emerald-400');
-    }
-
-    function openManualPasteBox(cx, cy) {
-      pendingPasteCoords = { cx, cy };
-      hidePopups();
-      canvasPopup.innerHTML = `<div class="flex items-center gap-1.5 p-1"><input id="manualPasteInput" type="text" placeholder="Tap & paste text/link..." class="bg-black/70 border border-orange-700/70 rounded px-2 py-1 text-xs text-white w-44 focus:outline-none" /><button id="manualPasteGo">Drop</button></div>`;
-      canvasPopup.style.left = `${Math.min(window.innerWidth - 260, Math.max(8, lastPopupScreenX || 40))}px`;
-      canvasPopup.style.top = `${Math.min(window.innerHeight - 70, Math.max(40, lastPopupScreenY || 120))}px`;
-      canvasPopup.classList.remove('hidden');
-      const inp = document.getElementById('manualPasteInput');
-      inp.focus();
-      inp.addEventListener('paste', async (e) => {
-        const imgItem = Array.from(e.clipboardData?.items || []).find(i => i.type.startsWith('image/'));
-        if (imgItem) {
-          e.preventDefault();
-          const f = imgItem.getAsFile();
-          if (f) { createBoardItem({ type: 'image', title: 'Pasted Image', img: await compressImageFile(f), x: cx, y: cy, w: 260, h: 200 }); pendingPasteCoords = null; hidePopups(); setStatus('Pasted image onto board', 'bg-emerald-400'); }
-        }
-      });
-      document.getElementById('manualPasteGo').onclick = () => { const val = inp.value.trim(); pendingPasteCoords = null; hidePopups(); if (val) pasteTextAt(val, cx, cy); };
-    }
-
-    async function pasteFromClipboardAt(cx, cy) {
-      pendingPasteCoords = { cx, cy };
-      if (navigator.clipboard && navigator.clipboard.read) {
-        try {
-          const items = await navigator.clipboard.read();
-          for (const item of items) {
-            const imgType = item.types.find(t => t.startsWith('image/'));
-            if (imgType) {
-              const blob = await item.getType(imgType);
-              const file = new File([blob], 'pasted-image.png', { type: imgType });
-              createBoardItem({ type: 'image', title: 'Pasted Image', img: await compressImageFile(file), x: cx, y: cy, w: 260, h: 200 });
-              pendingPasteCoords = null; setStatus('Pasted image onto board', 'bg-emerald-400'); return;
-            }
-            if (item.types.includes('text/plain')) {
-              const text = (await (await item.getType('text/plain')).text()).trim();
-              if (text) { pendingPasteCoords = null; pasteTextAt(text, cx, cy); return; }
-            }
-          }
-        } catch (_) {}
-      }
-      if (navigator.clipboard && navigator.clipboard.readText) {
-        try {
-          const text = (await navigator.clipboard.readText()).trim();
-          if (text) { pendingPasteCoords = null; pasteTextAt(text, cx, cy); return; }
-        } catch (_) {}
-      }
-      openManualPasteBox(cx, cy);
-    }
-
-    boardViewport.addEventListener('touchstart', (e) => {
-      if (e.touches.length === 2) {
-        clearTimeout(lpTimer); isPanningBoard = false;
-        const rect = boardViewport.getBoundingClientRect();
-        pinchStartDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-        pinchStartMid = { x: (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top };
-        pinchStartZoom = boardZoom; pinchStartPan = { x: panX, y: panY };
-      }
-    }, { passive: true });
-    boardViewport.addEventListener('touchmove', (e) => {
-      if (e.touches.length === 2 && pinchStartDist > 0) {
-        e.preventDefault();
-        const rect = boardViewport.getBoundingClientRect();
-        const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
-        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
-        const newZoom = Math.max(0.01, pinchStartZoom * (dist / pinchStartDist));
-        const ratio = newZoom / pinchStartZoom;
-        panX = midX - (pinchStartMid.x - pinchStartPan.x) * ratio;
-        panY = midY - (pinchStartMid.y - pinchStartPan.y) * ratio;
-        boardZoom = newZoom; applyBoardTransform();
-      }
-    }, { passive: false });
-    boardViewport.addEventListener('touchend', () => { if (pinchStartDist > 0) { pinchStartDist = 0; saveBoard(); } }, { passive: true });
-
-    function openCanvasMenu(clientX, clientY) {
-      hidePopups(); lastPopupScreenX = clientX; lastPopupScreenY = clientY;
-      const rect = boardCanvasEl.getBoundingClientRect();
-      const cx = (clientX - rect.left) / boardZoom, cy = (clientY - rect.top) / boardZoom;
-      pendingPasteCoords = { cx, cy };
-      canvasPopup.innerHTML = `<button id="cpPaste">Paste</button><button id="cpText">+ Add Text</button><button id="cpFolder">+ Add Folder</button><button id="cpNote">+ Add Note</button><button id="cpImg">+ Add Image</button>`;
-      canvasPopup.style.left = `${Math.min(window.innerWidth - 280, Math.max(8, clientX))}px`;
-      canvasPopup.style.top = `${Math.min(window.innerHeight - 60, Math.max(40, clientY))}px`;
-      canvasPopup.classList.remove('hidden');
-      document.getElementById('cpPaste').onclick = () => { hidePopups(); pasteFromClipboardAt(cx, cy); };
-      document.getElementById('cpText').onclick = () => { hidePopups(); pendingPasteCoords = null; const txt = prompt('Enter text:'); if (txt !== null && txt.trim()) createBoardItem({ type: 'text', title: txt.trim(), x: cx, y: cy }); };
-      document.getElementById('cpFolder').onclick = () => { hidePopups(); pendingPasteCoords = null; const n = prompt('Folder name:', 'New Folder'); createBoardItem({ type: 'folder', title: n || 'Folder', x: cx, y: cy }); };
-      document.getElementById('cpNote').onclick = () => { hidePopups(); pendingPasteCoords = null; const t = prompt('Note title:', 'Intel Note'); if (t !== null) { const s = prompt('Details:', ''); createBoardItem({ type: 'note', title: t || 'Note', summary: s || '', x: cx, y: cy }); } };
-      document.getElementById('cpImg').onclick = () => { hidePopups(); document.getElementById('addImageInput').click(); };
-    }
-    boardViewport.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('#wrMinimap')) return;
-      if (wrTool === 'text') {
-        if (e.target.closest('#wrToolStrip')) return;
-        e.preventDefault();
-        const rect = boardCanvasEl.getBoundingClientRect();
-        const txt = prompt('Enter text:');
-        if (txt !== null && txt.trim()) createBoardItem({ type: 'text', title: txt.trim(), x: (e.clientX - rect.left) / boardZoom, y: (e.clientY - rect.top) / boardZoom });
-        setWrTool('pointer'); return;
-      }
-      if (wrTool !== 'pointer' || e.target.closest('.wr-node') || e.target.closest('#wrToolStrip')) return;
-      hidePopups(); selectedNodeId = null; renderBoard();
-      clearTimeout(lpTimer); lpTimer = setTimeout(() => openCanvasMenu(e.clientX, e.clientY), 550);
-      isPanningBoard = true; panStart = { x: e.clientX, y: e.clientY, px: panX, py: panY };
-    });
-    boardViewport.addEventListener('pointermove', (e) => {
-      if (!isPanningBoard || !panStart || pinchStartDist > 0) return;
-      const dx = e.clientX - panStart.x, dy = e.clientY - panStart.y;
-      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) clearTimeout(lpTimer);
-      panX = panStart.px + dx; panY = panStart.py + dy; applyBoardTransform();
-    });
-    ['pointerup','pointercancel'].forEach(ev => boardViewport.addEventListener(ev, () => { clearTimeout(lpTimer); if (isPanningBoard) saveBoard(); isPanningBoard = false; panStart = null; }));
-    boardViewport.addEventListener('contextmenu', (e) => { if (!e.target.closest('.wr-node') && !e.target.closest('#wrMinimap')) { e.preventDefault(); openCanvasMenu(e.clientX, e.clientY); } });
-
-    function compressImageFile(file) {
-      return new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          const img = new Image();
-          img.onload = () => {
-            const maxW = 680, scale = Math.min(1, maxW / img.width);
-            const c = document.createElement('canvas'); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-            resolve(c.toDataURL('image/jpeg', 0.72));
-          };
-          img.src = ev.target.result;
-        };
-        reader.readAsDataURL(file);
-      });
-    }
-    boardViewport.addEventListener('dragover', (e) => { e.preventDefault(); boardViewport.classList.add('drop-hover'); });
-    boardViewport.addEventListener('dragleave', () => boardViewport.classList.remove('drop-hover'));
-    boardViewport.addEventListener('drop', async (e) => {
-      e.preventDefault(); boardViewport.classList.remove('drop-hover');
-      const rect = boardCanvasEl.getBoundingClientRect();
-      const x = (e.clientX - rect.left) / boardZoom - 80, y = (e.clientY - rect.top) / boardZoom - 40;
-      for (const f of e.dataTransfer.files) if (f.type.startsWith('image/')) createBoardItem({ type: 'image', title: f.name.replace(/\.[^.]+$/, ''), img: await compressImageFile(f), x, y, w: 260, h: 200 });
-    });
-    window.addEventListener('paste', async (e) => {
-      if (document.getElementById('atlasDashboard').classList.contains('hidden-dash')) return;
-      if (e.target && e.target.id === 'manualPasteInput') return;
-      const coords = pendingPasteCoords; pendingPasteCoords = null;
-      const items = Array.from((e.clipboardData && e.clipboardData.items) || []);
-      let handled = false;
-      for (const it of items) {
-        if (it.type.startsWith('image/')) {
-          const f = it.getAsFile();
-          if (f) { createBoardItem({ type: 'image', title: 'Pasted Screenshot', img: await compressImageFile(f), x: coords ? coords.cx : undefined, y: coords ? coords.cy : undefined, w: 260, h: 200 }); handled = true; }
-        }
-      }
-      if (!handled && coords && e.clipboardData) {
-        const text = (e.clipboardData.getData('text/plain') || '').trim();
-        if (text) pasteTextAt(text, coords.cx, coords.cy);
-      }
-    });
-    document.getElementById('addImageInput').addEventListener('change', async (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      const coords = pendingPasteCoords; pendingPasteCoords = null;
-      createBoardItem({ type: 'image', title: f.name.replace(/\.[^.]+$/, ''), img: await compressImageFile(f), x: coords ? coords.cx : undefined, y: coords ? coords.cy : undefined, w: 260, h: 200 });
-    });
-    document.getElementById('addNoteBtn').addEventListener('click', () => { const t = prompt('Note title:', 'Intel Note'); if (t !== null) { const s = prompt('Details:', ''); createBoardItem({ type: 'note', title: t || 'Note', summary: s || '' }); } });
-    document.getElementById('addFolderBtn').addEventListener('click', () => { const n = prompt('Folder name:', 'New Folder'); if (n !== null) createBoardItem({ type: 'folder', title: n || 'Folder' }); });
-    document.getElementById('dashClearBtn').addEventListener('click', () => { if (confirm('Clear all items and links on this board?')) { boardState = { items: [], links: [] }; saveBoard(); renderBoard(); } });
-
-    // 5. SCIENTIFIC PAPER SEARCH + jsPDF BRIEF
-    async function findScientificPaper(query) {
-      let paper = null;
-      try {
-        const res = await fetch(`https://export.arxiv.org/api/query?search_query=all:${encodeURIComponent(query)}&max_results=1`);
-        if (res.ok) {
-          const entry = new DOMParser().parseFromString(await res.text(), 'text/xml').querySelector('entry');
-          if (entry) {
-            const id = (entry.querySelector('id')?.textContent || '').trim();
-            paper = { title: (entry.querySelector('title')?.textContent || '').replace(/\s+/g, ' ').trim(), summary: (entry.querySelector('summary')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 320), url: id, pdfUrl: id.replace('/abs/', '/pdf/') + '.pdf' };
-          }
-        }
-      } catch (_) {}
-      if (!paper) {
-        try {
-          const res = await fetch(`https://api.openalex.org/works?search=${encodeURIComponent(query)}&per-page=1`);
-          if (res.ok) { const w = (await res.json()).results?.[0]; if (w) paper = { title: w.display_name, summary: `${w.publication_year || ''} · OpenAlex indexed paper.`, url: w.doi || w.id, pdfUrl: w.open_access?.oa_url || '' }; }
-        } catch (_) {}
-      }
-      if (!paper) return { error: 'No matching paper found.' };
-      let thumb = '';
-      if (paper.pdfUrl && window.pdfjsLib) {
-        try {
-          const pdf = await pdfjsLib.getDocument(paper.pdfUrl).promise, page = await pdf.getPage(1), vp = page.getViewport({ scale: 0.75 });
-          const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
-          await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; thumb = c.toDataURL('image/jpeg', 0.72);
-        } catch (_) {}
-      }
-      createBoardItem({ type: 'paper', title: paper.title, summary: paper.summary, url: paper.url, img: thumb, w: 265, h: thumb ? 270 : 170 });
-      setDashboardOpen(true);
-      return { ok: true, title: paper.title, url: paper.url };
-    }
-    function exportItemToPdf(item) {
-      if (!window.jspdf) return;
-      const doc = new jspdf.jsPDF();
-      doc.setFontSize(14); doc.text(doc.splitTextToSize(item.title || 'Atlas Brief', 180), 15, 20);
-      doc.setFontSize(10);
-      if (item.type === 'table' && Array.isArray(item.columns) && Array.isArray(item.rows)) {
-        let y = 34; doc.text(item.columns.join(' | ').slice(0, 105), 15, y); y += 7;
-        item.rows.slice(0, 32).forEach(r => { doc.text(r.join(' | ').slice(0, 105), 15, y); y += 6; });
-      } else {
-        doc.text(doc.splitTextToSize(item.summary || '', 180), 15, 36);
-        if (item.url) doc.text(`Source: ${item.url}`, 15, 110);
-        if (item.img) try { doc.addImage(item.img, 'JPEG', 15, 120, 120, 140); } catch (_) {}
-      }
-      doc.save(`${(item.title || 'atlas-brief').replace(/[^a-z0-9]/gi, '_').slice(0, 32)}.pdf`);
-    }
-
-    // 6. GOOGLE CALENDAR OAUTH 2.0 (READ, SEARCH & ADD)
+    // 5. GOOGLE CALENDAR OAUTH (READ, SEARCH & ADD)
     let gcalAccessToken = null;
     document.getElementById('connectCalBtn').addEventListener('click', () => {
       const clientId = localStorage.getItem('gcal_client_id') || '';
@@ -1633,230 +926,216 @@
       google.accounts.oauth2.initTokenClient({
         client_id: clientId,
         scope: 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events',
-        callback: (r) => {
-          if (r.access_token) {
-            gcalAccessToken = r.access_token;
-            document.getElementById('calIntelStatus').textContent = 'Connected! Voice calendar read, search, and add active.';
-            document.getElementById('teleCal').textContent = 'CAL: LIVE';
-            setStatus('Calendar Connected', 'bg-emerald-400');
-          }
-        }
+        callback: (r) => { if (r.access_token) { gcalAccessToken = r.access_token; document.getElementById('teleCal').textContent = 'CAL: LIVE'; } }
       }).requestAccessToken({ prompt: 'consent' });
     });
-    async function addGoogleCalendarEvent({ summary, startIso, endIso, location, description }) {
+    async function addGoogleCalendarEvent({ summary, startIso }) {
       if (!gcalAccessToken) return { error: 'Calendar not connected.' };
       const res = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events', {
         method: 'POST', headers: { Authorization: `Bearer ${gcalAccessToken}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ summary, location: location || '', description: description || 'Added by Atlas Live', start: { dateTime: startIso }, end: { dateTime: endIso || new Date(new Date(startIso).getTime() + 3600000).toISOString() } })
+        body: JSON.stringify({ summary, start: { dateTime: startIso }, end: { dateTime: new Date(new Date(startIso).getTime() + 3600000).toISOString() } })
       });
       return res.ok ? { ok: true, summary } : { error: 'Failed to save event.' };
     }
     async function searchGoogleCalendarEvents({ query, timeMin, timeMax, maxResults = 10 }) {
-      if (!gcalAccessToken) return { error: 'Calendar not connected. Ask the user to connect Calendar in the Intel tab.' };
-      const params = new URLSearchParams({
-        singleEvents: 'true',
-        orderBy: 'startTime',
-        maxResults: String(Math.min(25, Math.max(1, Number(maxResults) || 10))),
-        timeMin: timeMin || new Date().toISOString()
-      });
+      if (!gcalAccessToken) return { error: 'Calendar not connected.' };
+      const params = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', maxResults: String(maxResults), timeMin: timeMin || new Date().toISOString() });
       if (timeMax) params.set('timeMax', timeMax);
       if (query) params.set('q', query);
-      const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${gcalAccessToken}` }
-      });
-      if (!res.ok) return { error: 'Could not read calendar events.' };
+      const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, { headers: { Authorization: `Bearer ${gcalAccessToken}` } });
+      if (!res.ok) return { error: 'Could not read calendar.' };
       const data = await res.json();
-      const events = (data.items || []).map(ev => ({
-        summary: ev.summary || '(No title)',
-        start: ev.start?.dateTime || ev.start?.date || '',
-        end: ev.end?.dateTime || ev.end?.date || '',
-        location: ev.location || ''
-      }));
-      return { ok: true, count: events.length, events };
+      return { ok: true, events: (data.items || []).map(ev => ({ summary: ev.summary || '(No title)', start: ev.start?.dateTime || ev.start?.date || '' })) };
     }
 
-    // 6B. SELF-CONTAINED 3D MESH / FORGE MODULE (Bambu Lab P2S 256x256x256 mm)
-    let meshInited = false, meshScene, meshCamera, meshRenderer, meshRoot, meshBase, meshArmPivot, meshArm, meshCap;
+    // 6. SELF-CONTAINED 3D MESH / FORGE MODULE (STL Loader + Bambu P2S 256^3)
+    let meshInited = false, meshScene, meshCamera, meshRenderer, meshRoot, meshParts = [];
     let meshLockAxis = null, meshAmsOn = false, meshTransparent = false, meshAnimating = false, meshAnimFrame = null, meshJointDeg = 0;
     let orbitTheta = 0.72, orbitPhi = 1.05, orbitRadius = 380;
     const BUILD_MM = 256;
+    const AMS_PALETTE = [0xf97316, 0x22d3ee, 0xa855f7, 0x10b981, 0xf43f5e];
 
     function updateMeshCamera() {
       if (!meshCamera) return;
       orbitPhi = Math.max(0.18, Math.min(Math.PI / 2 - 0.04, orbitPhi));
       orbitRadius = Math.max(120, Math.min(720, orbitRadius));
-      meshCamera.position.set(
-        orbitRadius * Math.sin(orbitPhi) * Math.sin(orbitTheta),
-        orbitRadius * Math.cos(orbitPhi) + 60,
-        orbitRadius * Math.sin(orbitPhi) * Math.cos(orbitTheta)
-      );
+      meshCamera.position.set(orbitRadius * Math.sin(orbitPhi) * Math.sin(orbitTheta), orbitRadius * Math.cos(orbitPhi) + 60, orbitRadius * Math.sin(orbitPhi) * Math.cos(orbitTheta));
       meshCamera.lookAt(0, 55, 0);
     }
-
     function updateMeshReadouts() {
       if (!meshRoot) return;
       meshRoot.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(meshRoot);
-      const size = new THREE.Vector3(); box.getSize(size);
+      const box = new THREE.Box3().setFromObject(meshRoot), size = new THREE.Vector3(); box.getSize(size);
       const dx = Math.round(size.x), dy = Math.round(size.y), dz = Math.round(size.z);
       document.getElementById('meshDimsReadout').textContent = `${dx} × ${dz} × ${dy} mm`;
+      document.getElementById('meshPartsReadout').textContent = `${meshParts.length} part${meshParts.length === 1 ? '' : 's'}`;
       const fits = (box.min.x >= -128 && box.max.x <= 128 && box.min.z >= -128 && box.max.z <= 128 && box.min.y >= -1 && box.max.y <= BUILD_MM);
       const badge = document.getElementById('meshBoundsBadge');
       badge.textContent = fits ? 'FIT CHECK: OK' : 'OUT OF 256³ BOUNDS';
       badge.className = fits
         ? 'text-[10px] font-mono px-2.5 py-1 rounded-full bg-emerald-950/70 border border-emerald-500/60 text-emerald-300'
         : 'text-[10px] font-mono px-2.5 py-1 rounded-full bg-rose-950/80 border border-rose-500/70 text-rose-200';
-      const purgeGrams = meshAmsOn ? (dy * 0.18 * 2.4).toFixed(1) : '0.0';
-      document.getElementById('meshPurgeEst').textContent = `${purgeGrams} g`;
+      document.getElementById('meshPurgeEst').textContent = `${meshAmsOn ? (dy * 0.18 * 2.4).toFixed(1) : '0.0'} g`;
     }
-
-    function syncMeshPointerMode() {
-      const pBtn = document.getElementById('meshPointerBtn');
-      if (pBtn) pBtn.classList.toggle('active', !meshLockAxis);
-    }
-
+    function syncMeshPointerMode() { document.getElementById('meshPointerBtn')?.classList.toggle('active', !meshLockAxis); }
     function setMeshLock(axis) {
       meshLockAxis = (meshLockAxis === axis) ? null : axis;
       ['X', 'Y', 'Z'].forEach(a => document.getElementById(`meshLock${a}`).classList.toggle('active', meshLockAxis === a));
       document.getElementById('meshAxisHint').textContent = meshLockAxis ? `Rotate Lock: ${meshLockAxis}` : 'Mode: Pointer / Orbit';
       syncMeshPointerMode();
     }
-
-    function applyMeshAmsColors() {
-      if (!meshBase || !meshArm || !meshCap) return;
-      meshBase.material.color.setHex(meshAmsOn ? 0xf97316 : 0x9ca3af);
-      meshArm.material.color.setHex(meshAmsOn ? 0x22d3ee : 0x9ca3af);
-      meshCap.material.color.setHex(meshAmsOn ? 0xa855f7 : 0x9ca3af);
-      document.getElementById('meshAmsToggle').textContent = meshAmsOn ? 'Color: AMS ON' : 'Color: OFF';
-      document.getElementById('meshAmsToggle').classList.toggle('active', meshAmsOn);
-      updateMeshReadouts();
-    }
-
-    function applyMeshTransparency() {
-      [meshBase, meshArm, meshCap].forEach(m => {
-        if (!m || !m.material) return;
+    function applyMeshMaterials() {
+      meshParts.forEach((m, idx) => {
+        if (!m.material) return;
+        m.material.color.setHex(meshAmsOn ? AMS_PALETTE[idx % AMS_PALETTE.length] : 0x9ca3af);
         m.material.transparent = meshTransparent;
         m.material.opacity = meshTransparent ? 0.36 : 1.0;
         m.material.depthWrite = !meshTransparent;
         m.material.needsUpdate = true;
       });
+      const amsBtn = document.getElementById('meshAmsToggle');
+      amsBtn.textContent = meshAmsOn ? 'Color: AMS ON' : 'Color: OFF';
+      amsBtn.classList.toggle('active', meshAmsOn);
       const tBtn = document.getElementById('meshTransparentBtn');
-      if (tBtn) {
-        tBtn.classList.toggle('active', meshTransparent);
-        tBtn.textContent = meshTransparent ? 'Transparent: ON' : 'Transparent';
-      }
+      tBtn.textContent = meshTransparent ? 'Transparent: ON' : 'Transparent';
+      tBtn.classList.toggle('active', meshTransparent);
+      updateMeshReadouts();
     }
-
     function explodeMeshToBed() {
-      meshJointDeg = 0;
-      meshArmPivot.rotation.z = 0;
-      document.getElementById('meshJointSlider').value = 0;
-      document.getElementById('meshJointVal').textContent = '0°';
-      meshBase.position.set(-68, 12, 0);
-      meshArmPivot.position.set(0, 0, 0);
-      meshArm.position.set(0, 42, 0);
-      meshCap.position.set(78, 11, 0);
+      meshJointDeg = 0; document.getElementById('meshJointSlider').value = 0; document.getElementById('meshJointVal').textContent = '0°';
+      const count = meshParts.length;
+      meshParts.forEach((m, idx) => {
+        const offset = (idx - (count - 1) / 2) * 76;
+        m.rotation.set(0, 0, 0);
+        m.position.set(offset, m.userData.baseY ?? 12, 0);
+      });
       updateMeshReadouts();
     }
-
     function assembleMesh() {
-      meshBase.position.set(0, 12, 0);
-      meshArmPivot.position.set(0, 24, 0);
-      meshArm.position.set(0, 42, 0);
-      meshCap.position.set(0, 95, 0);
+      meshParts.forEach(m => {
+        m.rotation.set(0, 0, 0);
+        m.position.copy(m.userData.homePos || new THREE.Vector3(0, 0, 0));
+      });
       updateMeshReadouts();
     }
-
+    function buildDefaultMeshParts() {
+      while (meshRoot.children.length) meshRoot.remove(meshRoot.children[0]);
+      meshParts = [];
+      const specs = [
+        { name: 'base', geo: new THREE.BoxGeometry(90, 24, 90), pos: [0, 12, 0] },
+        { name: 'arm',  geo: new THREE.BoxGeometry(36, 84, 36), pos: [0, 66, 0] },
+        { name: 'cap',  geo: new THREE.BoxGeometry(58, 22, 58), pos: [0, 119, 0] }
+      ];
+      specs.forEach((s, idx) => {
+        const mat = new THREE.MeshStandardMaterial({ color: meshAmsOn ? AMS_PALETTE[idx % AMS_PALETTE.length] : 0x9ca3af, roughness: 0.42 });
+        const m = new THREE.Mesh(s.geo, mat);
+        m.name = s.name;
+        m.position.set(s.pos[0], s.pos[1], s.pos[2]);
+        m.userData.homePos = m.position.clone();
+        m.userData.baseY = s.pos[1];
+        meshRoot.add(m);
+        meshParts.push(m);
+      });
+      applyMeshMaterials();
+    }
+    function parseSTL(buffer) {
+      const view = new DataView(buffer);
+      const triCount = buffer.byteLength >= 84 ? view.getUint32(80, true) : 0;
+      const isBinary = triCount > 0 && buffer.byteLength === 84 + triCount * 50;
+      const positions = [], normals = [];
+      if (isBinary) {
+        let offset = 84;
+        for (let i = 0; i < triCount; i++) {
+          const nx = view.getFloat32(offset, true), ny = view.getFloat32(offset + 4, true), nz = view.getFloat32(offset + 8, true);
+          offset += 12;
+          for (let v = 0; v < 3; v++) {
+            positions.push(view.getFloat32(offset, true), view.getFloat32(offset + 4, true), view.getFloat32(offset + 8, true));
+            normals.push(nx, ny, nz); offset += 12;
+          }
+          offset += 2;
+        }
+      } else {
+        const text = new TextDecoder().decode(buffer);
+        const vRe = /vertex\s+([+-]?\d*\.?\d+(?:[eE][+-]?\d+)?)\s+([+-]?\d*\.?\d+(?:[eE][+-]?\d+)?)\s+([+-]?\d*\.?\d+(?:[eE][+-]?\d+)?)/g;
+        const nRe = /facet\s+normal\s+([+-]?\d*\.?\d+(?:[eE][+-]?\d+)?)\s+([+-]?\d*\.?\d+(?:[eE][+-]?\d+)?)\s+([+-]?\d*\.?\d+(?:[eE][+-]?\d+)?)/g;
+        let curN = [0, 0, 1];
+        for (const line of text.split(/\r?\n/)) {
+          nRe.lastIndex = 0; const nm = nRe.exec(line); if (nm) curN = [parseFloat(nm[1]), parseFloat(nm[2]), parseFloat(nm[3])];
+          vRe.lastIndex = 0; const vm = vRe.exec(line); if (vm) { positions.push(parseFloat(vm[1]), parseFloat(vm[2]), parseFloat(vm[3])); normals.push(curN[0], curN[1], curN[2]); }
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geo.rotateX(-Math.PI / 2);
+      geo.computeBoundingBox();
+      return geo;
+    }
+    function loadStlFilesIntoMesh(fileList) {
+      const files = Array.from(fileList || []).filter(f => /\.stl$/i.test(f.name));
+      if (!files.length) return;
+      initMeshForge();
+      Promise.all(files.map(f => f.arrayBuffer().then(buf => ({ name: f.name, geo: parseSTL(buf) }))))
+        .then(loaded => {
+          while (meshRoot.children.length) meshRoot.remove(meshRoot.children[0]);
+          meshParts = [];
+          loaded.forEach((entry, idx) => {
+            const mat = new THREE.MeshStandardMaterial({ color: meshAmsOn ? AMS_PALETTE[idx % AMS_PALETTE.length] : 0x9ca3af, roughness: 0.42 });
+            const m = new THREE.Mesh(entry.geo, mat);
+            m.name = entry.name;
+            m.userData.homePos = new THREE.Vector3(0, 0, 0);
+            m.userData.baseY = 0;
+            meshRoot.add(m);
+            meshParts.push(m);
+          });
+          meshRoot.position.set(0, 0, 0); meshRoot.rotation.set(0, 0, 0); meshRoot.scale.set(1, 1, 1);
+          applyMeshMaterials();
+          setStatus(`Loaded ${loaded.length} STL part(s)`, 'bg-emerald-400');
+        })
+        .catch(() => setStatus('Failed to parse STL file', 'bg-rose-500'));
+    }
     function geometryToStlAscii(meshes, name) {
       const out = [`solid ${name}`];
-      const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
-      const cb = new THREE.Vector3(), ab = new THREE.Vector3();
+      const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), cb = new THREE.Vector3(), ab = new THREE.Vector3();
       meshes.forEach(m => {
         m.updateMatrixWorld(true);
         const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
         const pos = geo.attributes.position;
         for (let i = 0; i < pos.count; i += 3) {
-          vA.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
-          vB.fromBufferAttribute(pos, i + 1).applyMatrix4(m.matrixWorld);
-          vC.fromBufferAttribute(pos, i + 2).applyMatrix4(m.matrixWorld);
+          vA.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); vB.fromBufferAttribute(pos, i + 1).applyMatrix4(m.matrixWorld); vC.fromBufferAttribute(pos, i + 2).applyMatrix4(m.matrixWorld);
           cb.subVectors(vC, vB); ab.subVectors(vA, vB); cb.cross(ab).normalize();
-          out.push(`  facet normal ${cb.x.toFixed(4)} ${cb.y.toFixed(4)} ${cb.z.toFixed(4)}`);
-          out.push('    outer loop');
-          out.push(`      vertex ${vA.x.toFixed(3)} ${vA.z.toFixed(3)} ${vA.y.toFixed(3)}`);
-          out.push(`      vertex ${vB.x.toFixed(3)} ${vB.z.toFixed(3)} ${vB.y.toFixed(3)}`);
-          out.push(`      vertex ${vC.x.toFixed(3)} ${vC.z.toFixed(3)} ${vC.y.toFixed(3)}`);
-          out.push('    endloop');
-          out.push('  endfacet');
+          out.push(`  facet normal ${cb.x.toFixed(4)} ${cb.y.toFixed(4)} ${cb.z.toFixed(4)}\n    outer loop\n      vertex ${vA.x.toFixed(3)} ${vA.z.toFixed(3)} ${vA.y.toFixed(3)}\n      vertex ${vB.x.toFixed(3)} ${vB.z.toFixed(3)} ${vB.y.toFixed(3)}\n      vertex ${vC.x.toFixed(3)} ${vC.z.toFixed(3)} ${vC.y.toFixed(3)}\n    endloop\n  endfacet`);
         }
       });
       out.push(`endsolid ${name}`);
       return out.join('\n');
     }
-
     function downloadTextFile(text, filename) {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([text], { type: 'application/sla' }));
-      a.download = filename; a.click();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/sla' })); a.download = filename; a.click();
     }
-
     function initMeshForge() {
       const wrap = document.getElementById('meshViewportWrap');
-      if (meshInited) {
-        meshCamera.aspect = wrap.clientWidth / Math.max(1, wrap.clientHeight);
-        meshCamera.updateProjectionMatrix();
-        meshRenderer.setSize(wrap.clientWidth, wrap.clientHeight);
-        return;
-      }
-      if (!window.THREE) { setStatus('Three.js failed to load', 'bg-rose-500'); return; }
+      if (meshInited) { meshCamera.aspect = wrap.clientWidth / Math.max(1, wrap.clientHeight); meshCamera.updateProjectionMatrix(); meshRenderer.setSize(wrap.clientWidth, wrap.clientHeight); return; }
+      if (!window.THREE) return;
       meshScene = new THREE.Scene();
       meshCamera = new THREE.PerspectiveCamera(42, wrap.clientWidth / Math.max(1, wrap.clientHeight), 1, 2000);
       meshRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       meshRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       meshRenderer.setSize(wrap.clientWidth, wrap.clientHeight);
       wrap.appendChild(meshRenderer.domElement);
-
       meshScene.add(new THREE.AmbientLight(0xffffff, 0.65));
-      const keyLight = new THREE.DirectionalLight(0xffedd5, 0.9);
-      keyLight.position.set(180, 320, 220);
-      meshScene.add(keyLight);
+      const keyLight = new THREE.DirectionalLight(0xffedd5, 0.9); keyLight.position.set(180, 320, 220); meshScene.add(keyLight);
+      meshScene.add(new THREE.GridHelper(BUILD_MM, 16, 0xf97316, 0x3b2a22));
+      const envLine = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(BUILD_MM, BUILD_MM, BUILD_MM)), new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.45 }));
+      envLine.position.y = BUILD_MM / 2; meshScene.add(envLine);
+      meshRoot = new THREE.Group(); meshScene.add(meshRoot);
+      buildDefaultMeshParts();
 
-      // 256 x 256 x 256 mm Bambu Lab P2S build volume wireframe
-      const grid = new THREE.GridHelper(BUILD_MM, 16, 0xf97316, 0x3b2a22);
-      meshScene.add(grid);
-      const envGeo = new THREE.BoxGeometry(BUILD_MM, BUILD_MM, BUILD_MM);
-      const envEdges = new THREE.EdgesGeometry(envGeo);
-      const envLine = new THREE.LineSegments(envEdges, new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.45 }));
-      envLine.position.y = BUILD_MM / 2;
-      meshScene.add(envLine);
-
-      // Cube-first articulated assembly
-      meshRoot = new THREE.Group();
-      meshBase = new THREE.Mesh(new THREE.BoxGeometry(90, 24, 90), new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.45 }));
-      meshBase.position.set(0, 12, 0);
-      meshRoot.add(meshBase);
-
-      meshArmPivot = new THREE.Group();
-      meshArmPivot.position.set(0, 24, 0);
-      meshArm = new THREE.Mesh(new THREE.BoxGeometry(36, 84, 36), new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.4 }));
-      meshArm.position.set(0, 42, 0);
-      meshArmPivot.add(meshArm);
-
-      meshCap = new THREE.Mesh(new THREE.BoxGeometry(58, 22, 58), new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.35 }));
-      meshCap.position.set(0, 95, 0);
-      meshArmPivot.add(meshCap);
-
-      meshRoot.add(meshArmPivot);
-      meshScene.add(meshRoot);
-
-      // Touch-first orbit / axis-locked object rotation + pinch zoom
-      let dragging = false, lastX = 0, lastY = 0, meshPinchDist = 0, moved = false;
+      let dragging = false, lastX = 0, lastY = 0, moved = false;
       const dom = meshRenderer.domElement;
-      dom.addEventListener('pointerdown', (e) => {
-        dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY;
-        dom.setPointerCapture(e.pointerId);
-      });
+      dom.addEventListener('pointerdown', (e) => { dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY; dom.setPointerCapture(e.pointerId); });
       dom.addEventListener('pointermove', (e) => {
-        if (!dragging || meshPinchDist > 0) return;
+        if (!dragging) return;
         const dx = e.clientX - lastX, dy = e.clientY - lastY;
         if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
         lastX = e.clientX; lastY = e.clientY;
@@ -1866,169 +1145,78 @@
         else { orbitTheta -= dx * 0.009; orbitPhi -= dy * 0.009; updateMeshCamera(); }
         updateMeshReadouts();
       });
-      dom.addEventListener('pointerup', () => {
-        if (!moved && meshLockAxis) setMeshLock(null);
-        dragging = false;
-      });
-      dom.addEventListener('touchstart', (e) => {
-        if (e.touches.length === 2) meshPinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-      }, { passive: true });
-      dom.addEventListener('touchmove', (e) => {
-        if (e.touches.length === 2 && meshPinchDist > 0) {
-          const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-          orbitRadius *= (meshPinchDist / Math.max(10, d));
-          meshPinchDist = d; updateMeshCamera();
-        }
-      }, { passive: true });
-      dom.addEventListener('touchend', () => { meshPinchDist = 0; }, { passive: true });
+      dom.addEventListener('pointerup', () => { if (!moved && meshLockAxis) setMeshLock(null); dragging = false; });
 
-      // Collapsible Left Rail Controls
+      wrap.addEventListener('dragover', (e) => { e.preventDefault(); wrap.classList.add('mesh-drop-hover'); });
+      wrap.addEventListener('dragleave', () => wrap.classList.remove('mesh-drop-hover'));
+      wrap.addEventListener('drop', (e) => { e.preventDefault(); wrap.classList.remove('mesh-drop-hover'); loadStlFilesIntoMesh(e.dataTransfer.files); });
+
       const sideRail = document.getElementById('meshSideRail');
-      const railToggle = document.getElementById('meshRailToggle');
-      railToggle.onclick = () => {
-        const collapsed = sideRail.classList.toggle('collapsed');
-        railToggle.setAttribute('aria-expanded', String(!collapsed));
-      };
-      document.getElementById('meshPointerBtn').onclick = () => {
-        meshLockAxis = null;
-        ['X', 'Y', 'Z'].forEach(a => document.getElementById(`meshLock${a}`).classList.remove('active'));
-        document.getElementById('meshAxisHint').textContent = 'Mode: Pointer / Orbit';
-        syncMeshPointerMode();
-      };
+      document.getElementById('meshRailToggle').onclick = () => sideRail.classList.toggle('collapsed');
+      document.getElementById('meshPointerBtn').onclick = () => { meshLockAxis = null; ['X','Y','Z'].forEach(a => document.getElementById(`meshLock${a}`).classList.remove('active')); syncMeshPointerMode(); };
       document.getElementById('meshLockX').onclick = () => setMeshLock('X');
       document.getElementById('meshLockY').onclick = () => setMeshLock('Y');
       document.getElementById('meshLockZ').onclick = () => setMeshLock('Z');
       document.getElementById('meshRailExplodeBtn').onclick = explodeMeshToBed;
       document.getElementById('meshRailAssembleBtn').onclick = assembleMesh;
-      document.getElementById('meshTransparentBtn').onclick = () => {
-        meshTransparent = !meshTransparent;
-        applyMeshTransparency();
-      };
-
-      // Reset Camera + Center & Zero Out 3D Model
+      document.getElementById('meshTransparentBtn').onclick = () => { meshTransparent = !meshTransparent; applyMeshMaterials(); };
       document.getElementById('meshResetCam').onclick = () => {
         orbitTheta = 0.72; orbitPhi = 1.05; orbitRadius = 380;
-        meshRoot.position.set(0, 0, 0);
-        meshRoot.rotation.set(0, 0, 0);
-        meshRoot.scale.set(1, 1, 1);
-        document.getElementById('meshScaleSlider').value = 1;
-        meshJointDeg = 0;
-        meshArmPivot.rotation.z = 0;
-        document.getElementById('meshJointSlider').value = 0;
-        document.getElementById('meshJointVal').textContent = '0°';
-        assembleMesh();
-        setMeshLock(null);
-        updateMeshCamera();
-        updateMeshReadouts();
-        setStatus('3D Model centered & zeroed', 'bg-cyan-400');
+        meshRoot.position.set(0, 0, 0); meshRoot.rotation.set(0, 0, 0); meshRoot.scale.set(1, 1, 1);
+        document.getElementById('meshScaleSlider').value = 1; meshJointDeg = 0; document.getElementById('meshJointSlider').value = 0; document.getElementById('meshJointVal').textContent = '0°';
+        assembleMesh(); setMeshLock(null); updateMeshCamera(); updateMeshReadouts();
       };
-
-      document.getElementById('meshJointSlider').oninput = (e) => {
-        meshJointDeg = Number(e.target.value);
-        meshArmPivot.rotation.z = THREE.MathUtils.degToRad(meshJointDeg);
-        document.getElementById('meshJointVal').textContent = `${meshJointDeg}°`;
-        updateMeshReadouts();
-      };
-      document.getElementById('meshScaleSlider').oninput = (e) => {
-        const s = Number(e.target.value);
-        meshRoot.scale.set(s, s, s);
-        updateMeshReadouts();
-      };
+      document.getElementById('meshJointSlider').oninput = (e) => { meshJointDeg = Number(e.target.value); if (meshParts[1]) meshParts[1].rotation.z = THREE.MathUtils.degToRad(meshJointDeg); document.getElementById('meshJointVal').textContent = `${meshJointDeg}°`; updateMeshReadouts(); };
+      document.getElementById('meshScaleSlider').oninput = (e) => { const s = Number(e.target.value); meshRoot.scale.set(s, s, s); updateMeshReadouts(); };
       document.getElementById('meshExplodeBtn').onclick = explodeMeshToBed;
       document.getElementById('meshAssembleBtn').onclick = assembleMesh;
-
       const animBtn = document.getElementById('meshAnimateBtn');
-      const startAnim = () => {
-        if (meshAnimating) return;
+      animBtn.addEventListener('pointerdown', () => {
         meshAnimating = true; animBtn.classList.add('active');
-        const step = () => {
-          if (!meshAnimating) return;
-          meshJointDeg = Math.round(Math.sin(Date.now() * 0.004) * 55);
-          meshArmPivot.rotation.z = THREE.MathUtils.degToRad(meshJointDeg);
-          document.getElementById('meshJointSlider').value = meshJointDeg;
-          document.getElementById('meshJointVal').textContent = `${meshJointDeg}°`;
-          meshAnimFrame = requestAnimationFrame(step);
-        };
+        const step = () => { if (!meshAnimating) return; meshJointDeg = Math.round(Math.sin(Date.now() * 0.004) * 55); if (meshParts[1]) meshParts[1].rotation.z = THREE.MathUtils.degToRad(meshJointDeg); document.getElementById('meshJointSlider').value = meshJointDeg; document.getElementById('meshJointVal').textContent = `${meshJointDeg}°`; meshAnimFrame = requestAnimationFrame(step); };
         step();
-      };
-      const stopAnim = () => { meshAnimating = false; animBtn.classList.remove('active'); if (meshAnimFrame) cancelAnimationFrame(meshAnimFrame); updateMeshReadouts(); };
-      animBtn.addEventListener('pointerdown', startAnim);
-      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => animBtn.addEventListener(ev, stopAnim));
+      });
+      ['pointerup','pointerleave','pointercancel'].forEach(ev => animBtn.addEventListener(ev, () => { meshAnimating = false; animBtn.classList.remove('active'); if (meshAnimFrame) cancelAnimationFrame(meshAnimFrame); }));
+      document.getElementById('meshAmsToggle').onclick = () => { meshAmsOn = !meshAmsOn; applyMeshMaterials(); };
+      document.getElementById('meshOverhangBtn').onclick = () => { const tilt = Math.abs(meshJointDeg); document.getElementById('meshOverhangOut').textContent = tilt > 45 ? `Supports Needed (${tilt}°)` : `Print OK (${tilt}°)`; };
+      document.getElementById('meshExportCombinedBtn').onclick = () => downloadTextFile(geometryToStlAscii(meshParts, 'atlas_combined'), 'atlas_mesh_combined.stl');
+      document.getElementById('meshExportSplitBtn').onclick = () => meshParts.forEach((m, i) => downloadTextFile(geometryToStlAscii([m], m.name || `part_${i+1}`), `atlas_part_${i+1}.stl`));
 
-      document.getElementById('meshAmsToggle').onclick = () => { meshAmsOn = !meshAmsOn; applyMeshAmsColors(); };
-      document.getElementById('meshOverhangBtn').onclick = () => {
-        const tilt = Math.max(Math.abs(meshJointDeg), Math.round(THREE.MathUtils.radToDeg(Math.abs(meshRoot.rotation.x))));
-        const el = document.getElementById('meshOverhangOut');
-        if (tilt > 45) { el.textContent = `Supports Needed (${tilt}°)`; el.className = 'font-mono font-bold text-amber-300 mt-0.5'; }
-        else { el.textContent = `Print OK (${tilt}°)`; el.className = 'font-mono font-bold text-emerald-300 mt-0.5'; }
-      };
-      document.getElementById('meshExportCombinedBtn').onclick = () => {
-        downloadTextFile(geometryToStlAscii([meshBase, meshArm, meshCap], 'atlas_combined'), 'atlas_mesh_combined.stl');
-        setStatus('Exported combined STL', 'bg-emerald-400');
-      };
-      document.getElementById('meshExportSplitBtn').onclick = () => {
-        downloadTextFile(geometryToStlAscii([meshBase], 'atlas_base'), 'atlas_part1_base.stl');
-        downloadTextFile(geometryToStlAscii([meshArm], 'atlas_arm'), 'atlas_part2_arm.stl');
-        downloadTextFile(geometryToStlAscii([meshCap], 'atlas_cap'), 'atlas_part3_cap.stl');
-        setStatus('Exported 3 split STLs', 'bg-emerald-400');
-      };
-
-      updateMeshCamera();
-      updateMeshReadouts();
-      (function renderLoop() {
-        requestAnimationFrame(renderLoop);
-        if (!document.getElementById('tab-mesh').classList.contains('hidden')) meshRenderer.render(meshScene, meshCamera);
-      })();
+      updateMeshCamera(); updateMeshReadouts();
+      (function renderLoop() { requestAnimationFrame(renderLoop); if (!document.getElementById('tab-mesh').classList.contains('hidden')) meshRenderer.render(meshScene, meshCamera); })();
       meshInited = true;
     }
+    document.getElementById('meshStlInput').addEventListener('change', (e) => loadStlFilesIntoMesh(e.target.files));
 
-    // 7. UI NAVIGATION & BACKUP
-    const dashEl = document.getElementById('atlasDashboard');
-    function setDashboardOpen(open) {
-      dashEl.classList.toggle('hidden-dash', !open);
-      if (open && !document.getElementById('tab-comms').classList.contains('hidden')) ensureRepeatersLoaded().then(() => setTimeout(() => leafletMap && leafletMap.invalidateSize(), 100));
-      if (open && !document.getElementById('tab-board').classList.contains('hidden')) renderMinimap();
+    function openMeshTabAndPicker() {
+      document.getElementById('atlasDashboard').classList.remove('hidden-dash');
+      document.querySelectorAll('.wr-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'mesh'));
+      ['board','comms','scripts','mesh','intel'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== 'mesh'));
+      setTimeout(() => { initMeshForge(); document.getElementById('meshStlInput').click(); }, 60);
     }
+
+    // 7. UI NAVIGATION & CREDENTIALS
+    const dashEl = document.getElementById('atlasDashboard');
+    function setDashboardOpen(open) { dashEl.classList.toggle('hidden-dash', !open); if (open && !document.getElementById('tab-board').classList.contains('hidden')) renderMinimap(); }
     document.getElementById('dashBtn').addEventListener('click', () => setDashboardOpen(dashEl.classList.contains('hidden-dash')));
     document.getElementById('dashCloseBtn').addEventListener('click', () => setDashboardOpen(false));
-    document.querySelectorAll('.wr-tab').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.wr-tab').forEach(b => b.classList.remove('active')); btn.classList.add('active');
-        ['board','comms','scripts','mesh','intel'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== btn.dataset.tab));
-        if (btn.dataset.tab === 'comms') ensureRepeatersLoaded().then(() => { initLeafletRepeaterMap(); setTimeout(() => leafletMap && leafletMap.invalidateSize(), 120); });
-        if (btn.dataset.tab === 'mesh') setTimeout(initMeshForge, 40);
-        if (btn.dataset.tab === 'board') renderMinimap();
-      });
-    });
-    document.querySelectorAll('.scene-btn').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const s = btn.dataset.scene; setDashboardOpen(false);
-        if (s === 'infrastructure') { await setLayerState('satellite', true); await setLayerState('us_roads', true); await setLayerState('ham_repeaters', true); }
-        else if (s === 'world_watch') { await setLayerState('night', true); await setLayerState('earthquakes', true); }
-        else if (s === 'sc_ham') { await setLayerState('us_roads', true); await setLayerState('ham_repeaters', true); showPlaceOnGlobe('SC Repeater Corridor', 32.78, -80.25, 'Monitoring Charleston, Summerville, White Hall & Ridgeland repeaters.', 350000); }
-        else { await setLayerState('satellite', true); await setLayerState('us_roads', false); await setLayerState('ham_repeaters', false); await setLayerState('earthquakes', false); viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(-79.93, 32.78, 12000000), duration: 1.4 }); }
-      });
-    });
-    document.getElementById('dashExportBtn').addEventListener('click', () => {
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(boardState, null, 2)], { type: 'application/json' }));
-      a.download = `atlas-v37-${activeBoardId}-${new Date().toISOString().slice(0, 10)}.json`; a.click();
-    });
-    document.getElementById('dashImportInput').addEventListener('change', (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      const r = new FileReader(); r.onload = (ev) => { try { const d = JSON.parse(ev.target.result); if (Array.isArray(d.items)) { boardState = { items: d.items, links: Array.isArray(d.links) ? d.links : [] }; saveBoard(); renderBoard(); } } catch (_) {} };
-      r.readAsText(f);
-    });
+    document.querySelectorAll('.wr-tab').forEach(btn => btn.addEventListener('click', () => {
+      document.querySelectorAll('.wr-tab').forEach(b => b.classList.remove('active')); btn.classList.add('active');
+      ['board','comms','scripts','mesh','intel'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== btn.dataset.tab));
+      if (btn.dataset.tab === 'comms') ensureRepeatersLoaded().then(() => { initLeafletRepeaterMap(); setTimeout(() => leafletMap && leafletMap.invalidateSize(), 120); });
+      if (btn.dataset.tab === 'mesh') setTimeout(initMeshForge, 40);
+      if (btn.dataset.tab === 'board') renderMinimap();
+    }));
     document.getElementById('layersBtn').addEventListener('click', () => document.getElementById('layersPanel').classList.toggle('hidden'));
     document.getElementById('viewBtn').addEventListener('click', () => { mapMode = mapMode === 'satellite' ? 'terrain' : mapMode === 'terrain' ? 'night' : 'satellite'; switchBaseImagery(); });
     document.getElementById('toggleRepeaters').addEventListener('change', (e) => setLayerState('ham_repeaters', e.target.checked));
     document.getElementById('toggleUSRoads').addEventListener('change', (e) => setLayerState('us_roads', e.target.checked));
-    document.getElementById('toggleTicker').addEventListener('change', (e) => { const p = getTickerPrefs(); p.enabled = e.target.checked; saveTickerPrefs(p); if (p.enabled) refreshTickerData(); });
+    document.getElementById('toggleTicker').addEventListener('change', (e) => { const p = getTickerPrefs(); p.enabled = e.target.checked; saveTickerPrefs(p); });
     document.getElementById('toggleQuakes').addEventListener('change', (e) => setLayerState('earthquakes', e.target.checked));
     document.getElementById('toggleBorders').addEventListener('change', (e) => setLayerState('borders', e.target.checked));
     document.getElementById('toggleUSStates').addEventListener('change', (e) => setLayerState('us_states', e.target.checked));
     document.getElementById('closeCard').addEventListener('click', () => document.getElementById('infoCard').classList.add('opacity-0', 'translate-y-4', 'pointer-events-none'));
     document.getElementById('resetBtn').addEventListener('click', () => viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(-79.93, 32.78, 12000000), duration: 1.4 }));
-
     const keyModal = document.getElementById('keyModal');
     function getApiKey() { return localStorage.getItem('gemini_api_key') || ''; }
     document.getElementById('keyBtn').addEventListener('click', () => {
@@ -2042,37 +1230,20 @@
       localStorage.setItem('gemini_api_key', document.getElementById('apiKeyInput').value.trim());
       localStorage.setItem('finnhub_api_key', document.getElementById('finnhubKeyInput').value.trim());
       localStorage.setItem('gcal_client_id', document.getElementById('gcalClientIdInput').value.trim());
-      keyModal.classList.add('hidden'); refreshTickerData();
+      keyModal.classList.add('hidden');
       setStatus(getApiKey() ? 'Ready — Tap Atlas to talk' : 'Enter Gemini API key', getApiKey() ? 'bg-emerald-400' : 'bg-slate-400');
     });
     if (getApiKey()) setStatus('Ready — Tap Atlas to talk', 'bg-emerald-400');
 
-    // 8. AVATAR + LANGUAGE STATE + GEMINI LIVE API
+    // 8. AVATAR + LANGUAGE + GEMINI LIVE API
     const avatarEl = document.getElementById('atlasAvatar'), homeDockEl = document.getElementById('atlasHomeDock');
     let avatarPos = 'right', avatarScale = parseFloat(localStorage.getItem('atlas_scale') || '1.0'), isSessionActive = false;
     let preferredLanguage = localStorage.getItem('atlas_lang') || 'English';
-    function setPreferredLanguage(lang) {
-      preferredLanguage = String(lang || 'English').trim();
-      localStorage.setItem('atlas_lang', preferredLanguage);
-      const code = preferredLanguage.slice(0, 2).toUpperCase();
-      document.getElementById('teleLang').textContent = `LANG: ${code}`;
-      setStatus(`Language: ${preferredLanguage}`, 'bg-violet-400');
-    }
+    function setPreferredLanguage(lang) { preferredLanguage = String(lang || 'English').trim(); localStorage.setItem('atlas_lang', preferredLanguage); document.getElementById('teleLang').textContent = `LANG: ${preferredLanguage.slice(0,2).toUpperCase()}`; }
     setPreferredLanguage(preferredLanguage);
-
-    function setAvatarScale(v) {
-      avatarScale = Math.max(0.4, Math.min(2.4, Number(v) || 1));
-      localStorage.setItem('atlas_scale', String(avatarScale));
-      avatarEl.style.setProperty('--atlas-scale', String(avatarScale));
-      setStatus(`Atlas scale: ${avatarScale.toFixed(2)}x`, 'bg-emerald-400');
-    }
+    function setAvatarScale(v) { avatarScale = Math.max(0.4, Math.min(2.4, Number(v) || 1)); localStorage.setItem('atlas_scale', String(avatarScale)); avatarEl.style.setProperty('--atlas-scale', String(avatarScale)); }
     setAvatarScale(avatarScale);
-    function setAvatarPosition(pos) {
-      const p = String(pos || 'right').toLowerCase().replace(/\s+/g, '-');
-      avatarPos = (p === 'hide' || p === 'off' || p === 'away') ? 'home' : (p === 'show' || p === 'out' || p === 'back') ? 'right' : p;
-      avatarEl.className = `pos-${avatarPos}` + (isSessionActive ? ' live-active' : '');
-      homeDockEl.classList.toggle('visible', avatarPos === 'home');
-    }
+    function setAvatarPosition(pos) { const p = String(pos || 'right').toLowerCase().replace(/\s+/g, '-'); avatarPos = (p === 'hide' || p === 'off' || p === 'away') ? 'home' : (p === 'show' || p === 'out' || p === 'back') ? 'right' : p; avatarEl.className = `pos-${avatarPos}` + (isSessionActive ? ' live-active' : ''); homeDockEl.classList.toggle('visible', avatarPos === 'home'); }
     homeDockEl.addEventListener('click', () => setAvatarPosition('right'));
 
     let ws = null, micStream = null, inputCtx = null, processor = null, outputCtx = null, nextPlayTime = 0, activeSources = [];
@@ -2083,16 +1254,13 @@
     function f32to16k(f32, sr) { const r = sr / 16000, len = Math.round(f32.length / r), res = new Int16Array(len); for (let i = 0; i < len; i++) { const s = Math.max(-1, Math.min(1, f32[Math.floor(i * r)] || 0)); res[i] = s < 0 ? s * 0x8000 : s * 0x7FFF; } return res.buffer; }
     function playPCM24k(b64) {
       if (!outputCtx) outputCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
-      if (outputCtx.state === 'suspended') outputCtx.resume();
       const i16 = b642i16(b64), f32 = new Float32Array(i16.length); for (let i = 0; i < i16.length; i++) f32[i] = i16[i] / 32768;
       const buf = outputCtx.createBuffer(1, f32.length, 24000); buf.getChannelData(0).set(f32);
       const src = outputCtx.createBufferSource(); src.buffer = buf; src.connect(outputCtx.destination);
-      const startAt = Math.max(outputCtx.currentTime, nextPlayTime); src.start(startAt); nextPlayTime = startAt + buf.duration;
-      activeSources.push(src); src.onended = () => { activeSources = activeSources.filter(s => s !== src); };
+      const startAt = Math.max(outputCtx.currentTime, nextPlayTime); src.start(startAt); nextPlayTime = startAt + buf.duration; activeSources.push(src);
     }
     async function startLiveSession() {
       const apiKey = getApiKey(); if (!apiKey) { keyModal.classList.remove('hidden'); return; }
-      setStatus('Connecting...', 'bg-amber-400 animate-pulse');
       outputCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 }); await outputCtx.resume(); nextPlayTime = outputCtx.currentTime;
       ws = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`);
       ws.onopen = async () => {
@@ -2101,48 +1269,40 @@
           setup: {
             model: "models/gemini-live-1",
             generationConfig: { responseModalities: ["AUDIO"] },
-            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. If the user asks you to switch languages (e.g. Spanish, French, Japanese, English), call set_language and immediately continue speaking fluently in that language. When the user casually implies you should go away, hide, get out of the way, head home, or go to your home, call control_avatar with position="home". When the user casually asks you to come back out, show yourself, or return on screen, call control_avatar with position="right". When asked to resize yourself, call control_avatar with a numeric scale (e.g. 0.6 smaller, 1.5 bigger, 1.0 default). When asked what is on the user's calendar or to find a calendar event, call search_calendar_events. When asked to build a table, comparison, or structured dataset list, ALWAYS use create_table_card with columns and rows. Use find_scientific_paper to locate papers and render Page 1 onto the War Room Board.` }] },
+            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. If asked to open an STL file in the 3D Mesh tab, call open_mesh_stl.` }] },
             tools: [{ googleSearch: {} }, { functionDeclarations: [
+              { name: "open_mesh_stl", description: "Switch to the 3D Mesh tab and open the STL file picker so the user can load an STL model.", parameters: { type: "OBJECT", properties: {} } },
               { name: "fly_to_place", parameters: { type: "OBJECT", properties: { name: { type: "STRING" }, lat: { type: "NUMBER" }, lng: { type: "NUMBER" }, summary: { type: "STRING" } }, required: ["name", "lat", "lng"] } },
               { name: "toggle_layer", parameters: { type: "OBJECT", properties: { layer: { type: "STRING" }, enabled: { type: "BOOLEAN" } }, required: ["layer", "enabled"] } },
-              { name: "control_avatar", description: "Move Atlas on-screen or off-screen (home) or resize her.", parameters: { type: "OBJECT", properties: { position: { type: "STRING" }, scale: { type: "NUMBER" } } } },
-              { name: "set_language", description: "Switch Atlas's active response language mid-session.", parameters: { type: "OBJECT", properties: { language: { type: "STRING" } }, required: ["language"] } },
-              { name: "control_ticker", parameters: { type: "OBJECT", properties: { enabled: { type: "BOOLEAN" }, showNews: { type: "BOOLEAN" }, showSports: { type: "BOOLEAN" }, showStocks: { type: "BOOLEAN" } } } },
-              { name: "create_table_card", description: "Create a sortable spreadsheet-style table card on the War Room Board.", parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, columns: { type: "ARRAY", items: { type: "STRING" } }, rows: { type: "ARRAY", items: { type: "ARRAY", items: { type: "STRING" } } } }, required: ["title", "columns", "rows"] } },
-              { name: "find_scientific_paper", description: "Search arXiv/OpenAlex for a scientific paper and pin its link + Page 1 screenshot to the War Room.", parameters: { type: "OBJECT", properties: { query: { type: "STRING" } }, required: ["query"] } },
-              { name: "search_calendar_events", description: "Read upcoming events or search Google Calendar by keyword or date range.", parameters: { type: "OBJECT", properties: { query: { type: "STRING" }, timeMin: { type: "STRING" }, timeMax: { type: "STRING" }, maxResults: { type: "NUMBER" } } } },
-              { name: "add_calendar_event", parameters: { type: "OBJECT", properties: { summary: { type: "STRING" }, startIso: { type: "STRING" } }, required: ["summary", "startIso"] } },
-              { name: "add_dashboard_card", parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, summary: { type: "STRING" }, url: { type: "STRING" } }, required: ["title", "summary"] } }
+              { name: "control_avatar", parameters: { type: "OBJECT", properties: { position: { type: "STRING" }, scale: { type: "NUMBER" } } } },
+              { name: "set_language", parameters: { type: "OBJECT", properties: { language: { type: "STRING" } }, required: ["language"] } },
+              { name: "search_calendar_events", parameters: { type: "OBJECT", properties: { query: { type: "STRING" }, timeMin: { type: "STRING" }, timeMax: { type: "STRING" }, maxResults: { type: "NUMBER" } } } },
+              { name: "add_calendar_event", parameters: { type: "OBJECT", properties: { summary: { type: "STRING" }, startIso: { type: "STRING" } }, required: ["summary", "startIso"] } }
             ]}]
           }
         }));
-        try {
-          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          inputCtx = new (window.AudioContext || window.webkitAudioContext)();
-          const source = inputCtx.createMediaStreamSource(micStream); processor = inputCtx.createScriptProcessor(4096, 1, 1);
-          source.connect(processor); processor.connect(inputCtx.destination);
-          processor.onaudioprocess = (e) => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ realtimeInput: { audio: { data: ab2b64(f32to16k(e.inputBuffer.getChannelData(0), inputCtx.sampleRate)), mimeType: "audio/pcm;rate=16000" } } })); };
-          setStatus('Atlas v37 — Listening', 'bg-emerald-400 animate-pulse');
-        } catch (_) { setStatus('Mic permission denied', 'bg-rose-500'); endLiveSession(); }
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        inputCtx = new (window.AudioContext || window.webkitAudioContext)();
+        processor = inputCtx.createScriptProcessor(4096, 1, 1);
+        inputCtx.createMediaStreamSource(micStream).connect(processor); processor.connect(inputCtx.destination);
+        processor.onaudioprocess = (e) => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ realtimeInput: { audio: { data: ab2b64(f32to16k(e.inputBuffer.getChannelData(0), inputCtx.sampleRate)), mimeType: "audio/pcm;rate=16000" } } })); };
+        setStatus('Atlas v37 — Listening', 'bg-emerald-400 animate-pulse');
       };
       ws.onmessage = async (event) => {
-        let data; try { data = JSON.parse(event.data instanceof Blob ? await event.data.text() : event.data); } catch (_) { return; }
+        const data = JSON.parse(event.data instanceof Blob ? await event.data.text() : event.data);
         if (data.serverContent?.interrupted) clearOutputAudio();
         if (data.serverContent?.modelTurn?.parts) for (const p of data.serverContent.modelTurn.parts) if (p.inlineData?.data) playPCM24k(p.inlineData.data);
         if (data.toolCall?.functionCalls) {
           const responses = [];
           for (const fc of data.toolCall.functionCalls) {
             const a = fc.args || {};
-            if (fc.name === 'fly_to_place') { showPlaceOnGlobe(a.name, a.lat, a.lng, a.summary); responses.push({ id: fc.id, name: fc.name, response: { result: 'Done' } }); }
+            if (fc.name === 'open_mesh_stl') { openMeshTabAndPicker(); responses.push({ id: fc.id, name: fc.name, response: { result: 'Opened 3D Mesh tab and STL file picker.' } }); }
+            else if (fc.name === 'fly_to_place') { showPlaceOnGlobe(a.name, a.lat, a.lng, a.summary); responses.push({ id: fc.id, name: fc.name, response: { result: 'Done' } }); }
             else if (fc.name === 'toggle_layer') { await setLayerState(a.layer, a.enabled); responses.push({ id: fc.id, name: fc.name, response: { result: 'Done' } }); }
-            else if (fc.name === 'control_avatar') { if (a.position) setAvatarPosition(a.position); if (a.scale != null) setAvatarScale(a.scale); responses.push({ id: fc.id, name: fc.name, response: { result: `Updated position=${avatarPos}, scale=${avatarScale.toFixed(2)}` } }); }
-            else if (fc.name === 'set_language') { setPreferredLanguage(a.language); responses.push({ id: fc.id, name: fc.name, response: { result: `Language switched to ${preferredLanguage}. Continue responding in ${preferredLanguage}.` } }); }
-            else if (fc.name === 'control_ticker') { const p = getTickerPrefs(); Object.assign(p, a); saveTickerPrefs(p); await refreshTickerData(); responses.push({ id: fc.id, name: fc.name, response: { result: 'Ticker updated' } }); }
-            else if (fc.name === 'create_table_card') { createBoardItem({ type: 'table', title: a.title, columns: a.columns || [], rows: a.rows || [] }); setDashboardOpen(true); responses.push({ id: fc.id, name: fc.name, response: { result: `Created table "${a.title}" on War Room Board.` } }); }
-            else if (fc.name === 'find_scientific_paper') { const r = await findScientificPaper(a.query); responses.push({ id: fc.id, name: fc.name, response: { result: r.ok ? `Pinned "${r.title}" to War Room.` : r.error } }); }
+            else if (fc.name === 'control_avatar') { if (a.position) setAvatarPosition(a.position); if (a.scale != null) setAvatarScale(a.scale); responses.push({ id: fc.id, name: fc.name, response: { result: 'Done' } }); }
+            else if (fc.name === 'set_language') { setPreferredLanguage(a.language); responses.push({ id: fc.id, name: fc.name, response: { result: `Language set to ${preferredLanguage}` } }); }
             else if (fc.name === 'search_calendar_events') { const r = await searchGoogleCalendarEvents(a); responses.push({ id: fc.id, name: fc.name, response: { result: r } }); }
             else if (fc.name === 'add_calendar_event') { const r = await addGoogleCalendarEvent(a); responses.push({ id: fc.id, name: fc.name, response: { result: r.ok ? 'Added' : r.error } }); }
-            else if (fc.name === 'add_dashboard_card') { createBoardItem({ type: 'intel', title: a.title, summary: a.summary, url: a.url || '' }); setDashboardOpen(true); responses.push({ id: fc.id, name: fc.name, response: { result: 'Pinned' } }); }
           }
           if (responses.length && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
         }
@@ -2151,15 +1311,11 @@
     }
     function endLiveSession() {
       isSessionActive = false; clearOutputAudio();
-      if (processor) { processor.disconnect(); processor = null; }
-      if (inputCtx) { inputCtx.close(); inputCtx = null; }
-      if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
-      if (ws) { try { ws.close(); } catch (_) {} ws = null; }
+      processor?.disconnect(); inputCtx?.close(); micStream?.getTracks().forEach(t => t.stop()); ws?.close();
       avatarEl.classList.remove('live-active');
       setStatus(getApiKey() ? 'Ready — Tap Atlas to talk' : 'Tap Key to connect', getApiKey() ? 'bg-emerald-400' : 'bg-slate-400');
     }
     avatarEl.addEventListener('click', () => isSessionActive ? endLiveSession() : startLiveSession());
-    if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { scope: './' }));
   </script>
 </body>
 </html>
