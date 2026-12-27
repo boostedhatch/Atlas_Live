@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#090808" />
   <link rel="manifest" href="manifest.json" />
-  <title>Atlas Live v35 — War Room Command Center</title>
+  <title>Atlas Live v36 — War Room Command Center</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cesium.com/downloads/cesiumjs/releases/1.148.1/Build/Cesium/Cesium.js"></script>
   <link href="https://cesium.com/downloads/cesiumjs/releases/1.148.1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
@@ -16,6 +16,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     html, body {
@@ -108,6 +109,7 @@
     .wr-tab {
       font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
       padding: 6px 11px; border-radius: 6px; color: #a8a29e; border: 1px solid transparent; cursor: pointer;
+      white-space: nowrap;
     }
     .wr-tab:hover { color: #fed7aa; background: rgba(154,52,18,0.18); }
     .wr-tab.active {
@@ -270,6 +272,30 @@
     }
     .leaflet-popup-content-wrapper { background: #0e0a09; color: #f5f5f4; border: 1px solid rgba(34,211,238,0.6); }
     .leaflet-popup-tip { background: #0e0a09; }
+
+    /* 3D Mesh / Forge Tab (Self-Contained) */
+    #meshViewportWrap {
+      position: relative; width: 100%; height: 52vh; min-height: 300px;
+      border-radius: 12px; overflow: hidden;
+      border: 1px solid rgba(234,88,12,0.5);
+      background: radial-gradient(circle at 50% 35%, #1c1310 0%, #090809 75%);
+      touch-action: none;
+    }
+    #meshViewportWrap canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .mesh-btn {
+      font-size: 10px; font-weight: 700; padding: 6px 10px; border-radius: 7px;
+      color: #ffedd5; background: rgba(28, 18, 14, 0.88);
+      border: 1px solid rgba(234, 88, 12, 0.45); cursor: pointer;
+      user-select: none; -webkit-user-select: none; touch-action: manipulation;
+    }
+    .mesh-btn:hover { background: rgba(154,52,18,0.45); }
+    .mesh-btn.active {
+      color: #fff7ed; background: rgba(234, 88, 12, 0.55);
+      border-color: #fb923c; box-shadow: 0 0 10px rgba(234,88,12,0.4);
+    }
+    .mesh-btn-cyan {
+      color: #cffafe; background: rgba(8, 51, 68, 0.65); border-color: rgba(34, 211, 238, 0.55);
+    }
   </style>
 </head>
 <body class="text-slate-100 font-sans antialiased select-none">
@@ -321,7 +347,7 @@
     <div class="bg-[#0e0a09]/88 backdrop-blur-md border border-orange-900/60 px-3 py-1.5 rounded-xl pointer-events-auto">
       <div class="text-xs font-bold tracking-wider uppercase flex items-center gap-1.5 text-orange-50">
         <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-        Atlas v35
+        Atlas v36
       </div>
       <div id="status" class="text-[10px] text-stone-400">Tap Key to connect</div>
     </div>
@@ -359,6 +385,7 @@
         <button class="wr-tab active" data-tab="board">• Board</button>
         <button class="wr-tab" data-tab="repeaters">• Repeaters</button>
         <button class="wr-tab" data-tab="scripts">• Scripts</button>
+        <button class="wr-tab" data-tab="mesh">• 3D Mesh</button>
         <button class="wr-tab" data-tab="intel">• Intel</button>
         <button id="dashCloseBtn" class="ml-2 bg-orange-700/85 hover:bg-orange-600 text-orange-50 text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-md border border-orange-500/60">&larr; Globe</button>
       </div>
@@ -375,12 +402,10 @@
           <button id="dashExportBtn" class="text-[10px] text-stone-200 px-2 py-1 rounded border border-stone-700 hover:bg-stone-800">Export JSON</button>
           <label class="text-[10px] text-stone-200 px-2 py-1 rounded border border-stone-700 hover:bg-stone-800 cursor-pointer">Import<input id="dashImportInput" type="file" accept="application/json" class="hidden" /></label>
           <button id="dashClearBtn" class="text-[10px] text-rose-300 px-2 py-1 rounded border border-rose-900/70 hover:bg-rose-950/50">Clear</button>
-          <!-- Inline Board Tabs after Clear -->
           <div id="wrBoardTabsWrap"></div>
         </div>
       </div>
 
-      <!-- Top-Left Tool Strip: Pointer / Draw / Text / Erase / Clear Ink -->
       <div id="wrToolStrip">
         <button id="toolPointer" class="active-tool" title="Pointer (Select / Move / Link)">↖ Pointer</button>
         <button id="toolDraw" title="Draw Freehand Ink">✎ Draw</button>
@@ -398,7 +423,7 @@
       </div>
     </div>
 
-    <!-- TAB: REPEATERS (EMBEDDED USA LEAFLET MAP WITH INLINE POP-UPS ONLY) -->
+    <!-- TAB: REPEATERS -->
     <div id="tab-repeaters" class="wr-panel hidden">
       <div class="max-w-6xl mx-auto space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -430,6 +455,89 @@
           <button class="scene-btn dash-card text-left" data-scene="world_watch"><span class="dash-card-tag">Scene</span><div class="text-sm font-semibold text-orange-50 mt-1">World Watch Mode</div><div class="text-[11px] text-stone-400 mt-0.5">Night Lights + Live Earthquakes (USGS) + Ticker active.</div></button>
           <button class="scene-btn dash-card text-left" data-scene="sc_ham"><span class="dash-card-tag">RF Focus</span><div class="text-sm font-semibold text-orange-50 mt-1">SC Repeater Corridor</div><div class="text-[11px] text-stone-400 mt-0.5">Enables Ham Repeaters + US Roads and flies to South Carolina.</div></button>
           <button class="scene-btn dash-card text-left" data-scene="clean_globe"><span class="dash-card-tag">Reset</span><div class="text-sm font-semibold text-orange-50 mt-1">Clean Orbit View</div><div class="text-[11px] text-stone-400 mt-0.5">Resets overlays to default Satellite and zooms out.</div></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: 3D MESH / FORGE (Bambu Lab P2S 256x256x256 mm) -->
+    <div id="tab-mesh" class="wr-panel hidden">
+      <div class="max-w-5xl mx-auto space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-orange-300">3D Mesh Forge — Bambu Lab P2S (256 × 256 × 256 mm)</div>
+            <div class="text-[11px] text-stone-400">Drag to orbit · Pinch to zoom · Tap X/Y/Z to lock object rotation · Tap off-canvas to reset axis lock.</div>
+          </div>
+          <div id="meshBoundsBadge" class="text-[10px] font-mono px-2.5 py-1 rounded-full bg-emerald-950/70 border border-emerald-500/60 text-emerald-300">
+            FIT CHECK: OK
+          </div>
+        </div>
+
+        <div id="meshViewportWrap">
+          <div class="absolute top-2.5 left-2.5 z-10 flex flex-wrap gap-1.5 pointer-events-auto">
+            <button id="meshLockX" class="mesh-btn" title="Lock object rotation to X axis">X</button>
+            <button id="meshLockY" class="mesh-btn" title="Lock object rotation to Y axis">Y</button>
+            <button id="meshLockZ" class="mesh-btn" title="Lock object rotation to Z axis">Z</button>
+            <button id="meshResetCam" class="mesh-btn mesh-btn-cyan">Reset Camera</button>
+          </div>
+          <div class="absolute bottom-2.5 left-2.5 right-2.5 z-10 flex flex-wrap items-center justify-between gap-1.5 pointer-events-none">
+            <span id="meshDimsReadout" class="text-[10px] font-mono bg-black/70 border border-orange-900/60 px-2 py-1 rounded text-orange-100">0 × 0 × 0 mm</span>
+            <span id="meshAxisHint" class="text-[10px] font-mono bg-black/70 border border-stone-700 px-2 py-1 rounded text-stone-300">Mode: Orbit</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <!-- Actuation & Assembly Controls -->
+          <div class="dash-card space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="dash-card-tag">Assembly &amp; Motion</span>
+              <span class="text-[10px] text-stone-400 font-mono">Cube-First Assembly</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button id="meshAnimateBtn" class="mesh-btn">Hold to Animate</button>
+              <button id="meshExplodeBtn" class="mesh-btn">Explode-to-Bed</button>
+              <button id="meshAssembleBtn" class="mesh-btn">Assemble</button>
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] text-stone-300 mb-1">
+                <span>Sub-Part Joint Actuation</span>
+                <span id="meshJointVal" class="font-mono text-orange-300">0°</span>
+              </div>
+              <input id="meshJointSlider" type="range" min="-90" max="90" value="0" class="w-full accent-orange-500" />
+            </div>
+            <div class="grid grid-cols-3 gap-2 pt-1">
+              <label class="text-[10px] text-stone-300">Scale
+                <input id="meshScaleSlider" type="range" min="0.4" max="2.2" step="0.05" value="1" class="w-full accent-cyan-400" />
+              </label>
+              <label class="text-[10px] text-stone-300">AMS 2 Pro
+                <button id="meshAmsToggle" class="mesh-btn w-full mt-1">Color: OFF</button>
+              </label>
+              <label class="text-[10px] text-stone-300">Overhang Check
+                <button id="meshOverhangBtn" class="mesh-btn w-full mt-1">Check</button>
+              </label>
+            </div>
+          </div>
+
+          <!-- Bambu Prep & STL Export -->
+          <div class="dash-card space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="dash-card-tag">Bambu Lab P2S Prep</span>
+              <span class="text-[10px] text-stone-400 font-mono">AMS 2 Pro · STL</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-[11px]">
+              <div class="bg-black/45 border border-stone-800 rounded-lg p-2">
+                <div class="text-[9px] uppercase text-stone-400">Purge Waste Est.</div>
+                <div id="meshPurgeEst" class="font-mono font-bold text-orange-200 mt-0.5">0.0 g</div>
+              </div>
+              <div class="bg-black/45 border border-stone-800 rounded-lg p-2">
+                <div class="text-[9px] uppercase text-stone-400">Printability</div>
+                <div id="meshOverhangOut" class="font-mono font-bold text-emerald-300 mt-0.5">Ready</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button id="meshExportCombinedBtn" class="flex-1 bg-orange-700 hover:bg-orange-600 text-white text-[11px] font-semibold px-3 py-2 rounded-lg">Export Combined .STL</button>
+              <button id="meshExportSplitBtn" class="flex-1 bg-stone-800 hover:bg-stone-700 border border-orange-700/60 text-orange-200 text-[11px] font-semibold px-3 py-2 rounded-lg">Export Split .STL</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -600,7 +708,7 @@
       } catch (_) {}
     })();
 
-    // 2. US HAM RADIO REPEATERS (Esri Dark Gray USA Map + CORS-Proxy Fallback + Inline Pop-Ups)
+    // 2. US HAM RADIO REPEATERS
     const FALLBACK_REPEATERS = [
       { callsign: 'N4SER', frequency: 146.730, offset: -0.6, tone: '123.0', mode: 'FM / SCHEART', city: 'White Hall, SC', lat: 32.6815, lng: -80.7082 },
       { callsign: 'WA4USN', frequency: 146.790, offset: -0.6, tone: '123.0', mode: 'FM / Linked', city: 'Charleston, SC', lat: 32.7765, lng: -79.9311 },
@@ -691,7 +799,7 @@
     document.getElementById('repeaterSearchInput').addEventListener('input', (e) => renderRepeaterTab(e.target.value));
     document.getElementById('reloadRepeatersBtn').addEventListener('click', () => ensureRepeatersLoaded(true));
 
-    // 3. TICKER ENGINE (Sports Scores/Times/Finals + ONLY SPCX, TSLA, BTC, DOGE)
+    // 3. TICKER ENGINE
     const TICKER_PREFS_KEY = 'atlas_ticker_prefs_v2';
     function getTickerPrefs() {
       try { return Object.assign({ enabled: true, showNews: true, showSports: true, showStocks: true }, JSON.parse(localStorage.getItem(TICKER_PREFS_KEY) || '{}')); }
@@ -768,12 +876,8 @@
     let boardList = (() => {
       try {
         const list = JSON.parse(localStorage.getItem(BOARDS_INDEX_KEY) || 'null');
-        return Array.isArray(list) && list.length ? list : [
-          { id: 'tab_1', name: 'New Tab' }
-        ];
-      } catch (_) {
-        return [{ id: 'tab_1', name: 'New Tab' }];
-      }
+        return Array.isArray(list) && list.length ? list : [{ id: 'tab_1', name: 'New Tab' }];
+      } catch (_) { return [{ id: 'tab_1', name: 'New Tab' }]; }
     })();
     let activeBoardId = localStorage.getItem(ACTIVE_BOARD_KEY) || boardList[0].id;
     const boardKey = (id) => `atlas_wr_board_${id}`;
@@ -791,10 +895,7 @@
 
     function openTabPopup(board, clientX, clientY) {
       hidePopups();
-      tabPopup.innerHTML = `
-        <button id="tpRenameBtn">Rename</button>
-        <button id="tpDeleteBtn" class="danger">Delete</button>
-      `;
+      tabPopup.innerHTML = `<button id="tpRenameBtn">Rename</button><button id="tpDeleteBtn" class="danger">Delete</button>`;
       tabPopup.style.left = `${Math.min(window.innerWidth - 180, Math.max(8, clientX))}px`;
       tabPopup.style.top = `${Math.min(window.innerHeight - 60, Math.max(40, clientY + 12))}px`;
       tabPopup.classList.remove('hidden');
@@ -807,19 +908,13 @@
         saveBoardsIndex();
         setStatus(`Renamed to: ${board.name}`, 'bg-amber-400');
       };
-      document.getElementById('tpDeleteBtn').onclick = () => {
-        hidePopups();
-        deleteBoard(board.id);
-      };
+      document.getElementById('tpDeleteBtn').onclick = () => { hidePopups(); deleteBoard(board.id); };
     }
 
     function deleteBoard(delId) {
       const target = boardList.find(b => b.id === delId);
       if (!target) return;
-      if (boardList.length === 1) {
-        setStatus('Cannot delete your last tab', 'bg-amber-400');
-        return;
-      }
+      if (boardList.length === 1) { setStatus('Cannot delete your last tab', 'bg-amber-400'); return; }
       if (!confirm(`Are you sure you want to delete "${target.name}" and all its items?`)) return;
       localStorage.removeItem(boardKey(delId));
       localStorage.removeItem(inkKey(delId));
@@ -844,8 +939,6 @@
     function renderBoardTabs() {
       if (!tabsWrap) return;
       tabsWrap.innerHTML = '';
-
-      // Leading '+' button to add a new tab
       const addBtn = document.createElement('button');
       addBtn.className = 'wr-board-add-btn';
       addBtn.title = 'Add New Tab';
@@ -861,48 +954,28 @@
       });
       tabsWrap.appendChild(addBtn);
 
-      // Render each board tab with an '×' close button and long-press to Rename
       boardList.forEach(b => {
         const tabEl = document.createElement('div');
         tabEl.className = 'wr-board-tab' + (b.id === activeBoardId ? ' active' : '');
-
         const label = document.createElement('span');
         label.textContent = b.name;
         tabEl.appendChild(label);
-
         const closeBtn = document.createElement('span');
         closeBtn.className = 'wr-board-tab-close';
         closeBtn.textContent = '×';
         closeBtn.title = `Delete ${b.name}`;
-        closeBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          deleteBoard(b.id);
-        });
+        closeBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteBoard(b.id); });
         tabEl.appendChild(closeBtn);
 
-        let tabLpTimer = null;
-        let longPressed = false;
+        let tabLpTimer = null, longPressed = false;
         tabEl.addEventListener('pointerdown', (e) => {
           if (e.target === closeBtn) return;
-          longPressed = false;
-          clearTimeout(tabLpTimer);
-          tabLpTimer = setTimeout(() => {
-            longPressed = true;
-            openTabPopup(b, e.clientX, e.clientY);
-          }, 520);
+          longPressed = false; clearTimeout(tabLpTimer);
+          tabLpTimer = setTimeout(() => { longPressed = true; openTabPopup(b, e.clientX, e.clientY); }, 520);
         });
-        ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => {
-          tabEl.addEventListener(ev, () => clearTimeout(tabLpTimer));
-        });
-        tabEl.addEventListener('contextmenu', (e) => {
-          e.preventDefault();
-          openTabPopup(b, e.clientX, e.clientY);
-        });
-        tabEl.addEventListener('click', (e) => {
-          if (e.target === closeBtn || longPressed) return;
-          switchBoard(b.id);
-        });
-
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => tabEl.addEventListener(ev, () => clearTimeout(tabLpTimer)));
+        tabEl.addEventListener('contextmenu', (e) => { e.preventDefault(); openTabPopup(b, e.clientX, e.clientY); });
+        tabEl.addEventListener('click', (e) => { if (e.target === closeBtn || longPressed) return; switchBoard(b.id); });
         tabsWrap.appendChild(tabEl);
       });
     }
@@ -1113,7 +1186,7 @@
       });
     }
 
-    // Top-Left Tool Strip: Pointer / Draw / Text / Erase / Clear Ink
+    // Top-Left Tool Strip
     const inkCanvas = document.getElementById('wrInkCanvas'), inkCtx = inkCanvas.getContext('2d');
     let wrTool = 'pointer', isDrawingInk = false, lastInkPt = null;
 
@@ -1172,11 +1245,8 @@
       if (!isDrawingInk || !lastInkPt) return;
       const pt = inkPos(e);
       inkCtx.save();
-      if (wrTool === 'erase') {
-        inkCtx.globalCompositeOperation = 'destination-out'; inkCtx.lineWidth = 26;
-      } else {
-        inkCtx.globalCompositeOperation = 'source-over'; inkCtx.strokeStyle = '#fb923c'; inkCtx.lineWidth = 3;
-      }
+      if (wrTool === 'erase') { inkCtx.globalCompositeOperation = 'destination-out'; inkCtx.lineWidth = 26; }
+      else { inkCtx.globalCompositeOperation = 'source-over'; inkCtx.strokeStyle = '#fb923c'; inkCtx.lineWidth = 3; }
       inkCtx.lineCap = 'round'; inkCtx.beginPath(); inkCtx.moveTo(lastInkPt.x, lastInkPt.y); inkCtx.lineTo(pt.x, pt.y); inkCtx.stroke();
       inkCtx.restore(); lastInkPt = pt;
     });
@@ -1184,34 +1254,23 @@
       if (isDrawingInk) { isDrawingInk = false; lastInkPt = null; try { localStorage.setItem(inkKey(activeBoardId), inkCanvas.toDataURL('image/png')); } catch (_) {} }
     });
 
-    // Long-press on empty War Room space -> Paste / Add Text / Folder / Note / Image
-    let lpTimer = null;
-    let pendingPasteCoords = null;
-    let lastPopupScreenX = 0, lastPopupScreenY = 0;
+    // Long-press Paste & Add Menu
+    let lpTimer = null, pendingPasteCoords = null, lastPopupScreenX = 0, lastPopupScreenY = 0;
 
     function pasteTextAt(text, cx, cy) {
       const isUrl = /^https?:\/\/\S+$/i.test(text);
-      if (isUrl) {
-        createBoardItem({ type: 'intel', title: text.replace(/^https?:\/\//i, '').slice(0, 40), summary: 'Pasted link', url: text, x: cx, y: cy });
-      } else {
-        createBoardItem({ type: 'note', title: text.slice(0, 36), summary: text, x: cx, y: cy });
-      }
+      if (isUrl) createBoardItem({ type: 'intel', title: text.replace(/^https?:\/\//i, '').slice(0, 40), summary: 'Pasted link', url: text, x: cx, y: cy });
+      else createBoardItem({ type: 'note', title: text.slice(0, 36), summary: text, x: cx, y: cy });
       setStatus('Pasted onto board', 'bg-emerald-400');
     }
 
     function openManualPasteBox(cx, cy) {
       pendingPasteCoords = { cx, cy };
       hidePopups();
-      canvasPopup.innerHTML = `
-        <div class="flex items-center gap-1.5 p-1">
-          <input id="manualPasteInput" type="text" placeholder="Tap & paste text/link..." class="bg-black/70 border border-orange-700/70 rounded px-2 py-1 text-xs text-white w-44 focus:outline-none" />
-          <button id="manualPasteGo">Drop</button>
-        </div>
-      `;
+      canvasPopup.innerHTML = `<div class="flex items-center gap-1.5 p-1"><input id="manualPasteInput" type="text" placeholder="Tap & paste text/link..." class="bg-black/70 border border-orange-700/70 rounded px-2 py-1 text-xs text-white w-44 focus:outline-none" /><button id="manualPasteGo">Drop</button></div>`;
       canvasPopup.style.left = `${Math.min(window.innerWidth - 260, Math.max(8, lastPopupScreenX || 40))}px`;
       canvasPopup.style.top = `${Math.min(window.innerHeight - 70, Math.max(40, lastPopupScreenY || 120))}px`;
       canvasPopup.classList.remove('hidden');
-
       const inp = document.getElementById('manualPasteInput');
       inp.focus();
       inp.addEventListener('paste', async (e) => {
@@ -1219,21 +1278,10 @@
         if (imgItem) {
           e.preventDefault();
           const f = imgItem.getAsFile();
-          if (f) {
-            const dataUrl = await compressImageFile(f);
-            createBoardItem({ type: 'image', title: 'Pasted Image', img: dataUrl, x: cx, y: cy, w: 260, h: 200 });
-            pendingPasteCoords = null;
-            hidePopups();
-            setStatus('Pasted image onto board', 'bg-emerald-400');
-          }
+          if (f) { createBoardItem({ type: 'image', title: 'Pasted Image', img: await compressImageFile(f), x: cx, y: cy, w: 260, h: 200 }); pendingPasteCoords = null; hidePopups(); setStatus('Pasted image onto board', 'bg-emerald-400'); }
         }
       });
-      document.getElementById('manualPasteGo').onclick = () => {
-        const val = inp.value.trim();
-        pendingPasteCoords = null;
-        hidePopups();
-        if (val) pasteTextAt(val, cx, cy);
-      };
+      document.getElementById('manualPasteGo').onclick = () => { const val = inp.value.trim(); pendingPasteCoords = null; hidePopups(); if (val) pasteTextAt(val, cx, cy); };
     }
 
     async function pasteFromClipboardAt(cx, cy) {
@@ -1246,82 +1294,52 @@
             if (imgType) {
               const blob = await item.getType(imgType);
               const file = new File([blob], 'pasted-image.png', { type: imgType });
-              const dataUrl = await compressImageFile(file);
-              createBoardItem({ type: 'image', title: 'Pasted Image', img: dataUrl, x: cx, y: cy, w: 260, h: 200 });
-              pendingPasteCoords = null;
-              setStatus('Pasted image onto board', 'bg-emerald-400');
-              return;
+              createBoardItem({ type: 'image', title: 'Pasted Image', img: await compressImageFile(file), x: cx, y: cy, w: 260, h: 200 });
+              pendingPasteCoords = null; setStatus('Pasted image onto board', 'bg-emerald-400'); return;
             }
             if (item.types.includes('text/plain')) {
               const text = (await (await item.getType('text/plain')).text()).trim();
-              if (text) {
-                pendingPasteCoords = null;
-                pasteTextAt(text, cx, cy);
-                return;
-              }
+              if (text) { pendingPasteCoords = null; pasteTextAt(text, cx, cy); return; }
             }
           }
         } catch (_) {}
       }
-
       if (navigator.clipboard && navigator.clipboard.readText) {
         try {
           const text = (await navigator.clipboard.readText()).trim();
-          if (text) {
-            pendingPasteCoords = null;
-            pasteTextAt(text, cx, cy);
-            return;
-          }
+          if (text) { pendingPasteCoords = null; pasteTextAt(text, cx, cy); return; }
         } catch (_) {}
       }
-
       openManualPasteBox(cx, cy);
     }
 
-    // True Midpoint Pinch-to-Zoom (stays centered right between your fingers)
     boardViewport.addEventListener('touchstart', (e) => {
       if (e.touches.length === 2) {
-        clearTimeout(lpTimer);
-        isPanningBoard = false;
+        clearTimeout(lpTimer); isPanningBoard = false;
         const rect = boardViewport.getBoundingClientRect();
-        pinchStartDist = Math.hypot(
-          e.touches[0].clientX - e.touches[1].clientX,
-          e.touches[0].clientY - e.touches[1].clientY
-        );
-        pinchStartMid = {
-          x: (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left,
-          y: (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top
-        };
-        pinchStartZoom = boardZoom;
-        pinchStartPan = { x: panX, y: panY };
+        pinchStartDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        pinchStartMid = { x: (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top };
+        pinchStartZoom = boardZoom; pinchStartPan = { x: panX, y: panY };
       }
     }, { passive: true });
     boardViewport.addEventListener('touchmove', (e) => {
       if (e.touches.length === 2 && pinchStartDist > 0) {
         e.preventDefault();
         const rect = boardViewport.getBoundingClientRect();
-        const dist = Math.hypot(
-          e.touches[0].clientX - e.touches[1].clientX,
-          e.touches[0].clientY - e.touches[1].clientY
-        );
+        const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
         const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
         const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
         const newZoom = Math.max(0.01, pinchStartZoom * (dist / pinchStartDist));
         const ratio = newZoom / pinchStartZoom;
         panX = midX - (pinchStartMid.x - pinchStartPan.x) * ratio;
         panY = midY - (pinchStartMid.y - pinchStartPan.y) * ratio;
-        boardZoom = newZoom;
-        applyBoardTransform();
+        boardZoom = newZoom; applyBoardTransform();
       }
     }, { passive: false });
-    boardViewport.addEventListener('touchend', () => {
-      if (pinchStartDist > 0) { pinchStartDist = 0; saveBoard(); }
-    }, { passive: true });
+    boardViewport.addEventListener('touchend', () => { if (pinchStartDist > 0) { pinchStartDist = 0; saveBoard(); } }, { passive: true });
 
     function openCanvasMenu(clientX, clientY) {
-      hidePopups();
-      lastPopupScreenX = clientX;
-      lastPopupScreenY = clientY;
+      hidePopups(); lastPopupScreenX = clientX; lastPopupScreenY = clientY;
       const rect = boardCanvasEl.getBoundingClientRect();
       const cx = (clientX - rect.left) / boardZoom, cy = (clientY - rect.top) / boardZoom;
       pendingPasteCoords = { cx, cy };
@@ -1340,34 +1358,22 @@
         if (e.target.closest('#wrToolStrip')) return;
         e.preventDefault();
         const rect = boardCanvasEl.getBoundingClientRect();
-        const cx = (e.clientX - rect.left) / boardZoom;
-        const cy = (e.clientY - rect.top) / boardZoom;
         const txt = prompt('Enter text:');
-        if (txt !== null && txt.trim()) {
-          createBoardItem({ type: 'text', title: txt.trim(), x: cx, y: cy });
-        }
-        setWrTool('pointer');
-        return;
+        if (txt !== null && txt.trim()) createBoardItem({ type: 'text', title: txt.trim(), x: (e.clientX - rect.left) / boardZoom, y: (e.clientY - rect.top) / boardZoom });
+        setWrTool('pointer'); return;
       }
       if (wrTool !== 'pointer' || e.target.closest('.wr-node') || e.target.closest('#wrToolStrip')) return;
       hidePopups(); selectedNodeId = null; renderBoard();
       clearTimeout(lpTimer); lpTimer = setTimeout(() => openCanvasMenu(e.clientX, e.clientY), 550);
-      isPanningBoard = true;
-      panStart = { x: e.clientX, y: e.clientY, px: panX, py: panY };
+      isPanningBoard = true; panStart = { x: e.clientX, y: e.clientY, px: panX, py: panY };
     });
     boardViewport.addEventListener('pointermove', (e) => {
       if (!isPanningBoard || !panStart || pinchStartDist > 0) return;
       const dx = e.clientX - panStart.x, dy = e.clientY - panStart.y;
       if (Math.abs(dx) > 4 || Math.abs(dy) > 4) clearTimeout(lpTimer);
-      panX = panStart.px + dx;
-      panY = panStart.py + dy;
-      applyBoardTransform();
+      panX = panStart.px + dx; panY = panStart.py + dy; applyBoardTransform();
     });
-    ['pointerup','pointercancel'].forEach(ev => boardViewport.addEventListener(ev, () => {
-      clearTimeout(lpTimer);
-      if (isPanningBoard) saveBoard();
-      isPanningBoard = false; panStart = null;
-    }));
+    ['pointerup','pointercancel'].forEach(ev => boardViewport.addEventListener(ev, () => { clearTimeout(lpTimer); if (isPanningBoard) saveBoard(); isPanningBoard = false; panStart = null; }));
     boardViewport.addEventListener('contextmenu', (e) => { if (!e.target.closest('.wr-node')) { e.preventDefault(); openCanvasMenu(e.clientX, e.clientY); } });
 
     function compressImageFile(file) {
@@ -1397,25 +1403,13 @@
     window.addEventListener('paste', async (e) => {
       if (document.getElementById('atlasDashboard').classList.contains('hidden-dash')) return;
       if (e.target && e.target.id === 'manualPasteInput') return;
-      const coords = pendingPasteCoords;
-      pendingPasteCoords = null;
+      const coords = pendingPasteCoords; pendingPasteCoords = null;
       const items = Array.from((e.clipboardData && e.clipboardData.items) || []);
       let handled = false;
       for (const it of items) {
         if (it.type.startsWith('image/')) {
           const f = it.getAsFile();
-          if (f) {
-            createBoardItem({
-              type: 'image',
-              title: 'Pasted Screenshot',
-              img: await compressImageFile(f),
-              x: coords ? coords.cx : undefined,
-              y: coords ? coords.cy : undefined,
-              w: 260,
-              h: 200
-            });
-            handled = true;
-          }
+          if (f) { createBoardItem({ type: 'image', title: 'Pasted Screenshot', img: await compressImageFile(f), x: coords ? coords.cx : undefined, y: coords ? coords.cy : undefined, w: 260, h: 200 }); handled = true; }
         }
       }
       if (!handled && coords && e.clipboardData) {
@@ -1424,19 +1418,9 @@
       }
     });
     document.getElementById('addImageInput').addEventListener('change', async (e) => {
-      const f = e.target.files[0];
-      if (!f) return;
-      const coords = pendingPasteCoords;
-      pendingPasteCoords = null;
-      createBoardItem({
-        type: 'image',
-        title: f.name.replace(/\.[^.]+$/, ''),
-        img: await compressImageFile(f),
-        x: coords ? coords.cx : undefined,
-        y: coords ? coords.cy : undefined,
-        w: 260,
-        h: 200
-      });
+      const f = e.target.files[0]; if (!f) return;
+      const coords = pendingPasteCoords; pendingPasteCoords = null;
+      createBoardItem({ type: 'image', title: f.name.replace(/\.[^.]+$/, ''), img: await compressImageFile(f), x: coords ? coords.cx : undefined, y: coords ? coords.cy : undefined, w: 260, h: 200 });
     });
     document.getElementById('addNoteBtn').addEventListener('click', () => { const t = prompt('Note title:', 'Intel Note'); if (t !== null) { const s = prompt('Details:', ''); createBoardItem({ type: 'note', title: t || 'Note', summary: s || '' }); } });
     document.getElementById('addFolderBtn').addEventListener('click', () => { const n = prompt('Folder name:', 'New Folder'); if (n !== null) createBoardItem({ type: 'folder', title: n || 'Folder' }); });
@@ -1480,8 +1464,7 @@
       doc.setFontSize(14); doc.text(doc.splitTextToSize(item.title || 'Atlas Brief', 180), 15, 20);
       doc.setFontSize(10);
       if (item.type === 'table' && Array.isArray(item.columns) && Array.isArray(item.rows)) {
-        let y = 34;
-        doc.text(item.columns.join(' | ').slice(0, 105), 15, y); y += 7;
+        let y = 34; doc.text(item.columns.join(' | ').slice(0, 105), 15, y); y += 7;
         item.rows.slice(0, 32).forEach(r => { doc.text(r.join(' | ').slice(0, 105), 15, y); y += 6; });
       } else {
         doc.text(doc.splitTextToSize(item.summary || '', 180), 15, 36);
@@ -1510,6 +1493,248 @@
       return res.ok ? { ok: true, summary } : { error: 'Failed to save event.' };
     }
 
+    // 6B. SELF-CONTAINED 3D MESH / FORGE MODULE (Bambu Lab P2S 256x256x256 mm)
+    let meshInited = false, meshScene, meshCamera, meshRenderer, meshRoot, meshBase, meshArmPivot, meshArm, meshCap;
+    let meshLockAxis = null, meshAmsOn = false, meshAnimating = false, meshAnimFrame = null, meshJointDeg = 0;
+    let orbitTheta = 0.72, orbitPhi = 1.05, orbitRadius = 380;
+    const BUILD_MM = 256;
+
+    function updateMeshCamera() {
+      if (!meshCamera) return;
+      orbitPhi = Math.max(0.18, Math.min(Math.PI / 2 - 0.04, orbitPhi));
+      orbitRadius = Math.max(120, Math.min(720, orbitRadius));
+      meshCamera.position.set(
+        orbitRadius * Math.sin(orbitPhi) * Math.sin(orbitTheta),
+        orbitRadius * Math.cos(orbitPhi) + 60,
+        orbitRadius * Math.sin(orbitPhi) * Math.cos(orbitTheta)
+      );
+      meshCamera.lookAt(0, 55, 0);
+    }
+
+    function updateMeshReadouts() {
+      if (!meshRoot) return;
+      meshRoot.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(meshRoot);
+      const size = new THREE.Vector3(); box.getSize(size);
+      const dx = Math.round(size.x), dy = Math.round(size.y), dz = Math.round(size.z);
+      document.getElementById('meshDimsReadout').textContent = `${dx} × ${dz} × ${dy} mm`;
+      const fits = (box.min.x >= -128 && box.max.x <= 128 && box.min.z >= -128 && box.max.z <= 128 && box.min.y >= -1 && box.max.y <= BUILD_MM);
+      const badge = document.getElementById('meshBoundsBadge');
+      badge.textContent = fits ? 'FIT CHECK: OK' : 'OUT OF 256³ BOUNDS';
+      badge.className = fits
+        ? 'text-[10px] font-mono px-2.5 py-1 rounded-full bg-emerald-950/70 border border-emerald-500/60 text-emerald-300'
+        : 'text-[10px] font-mono px-2.5 py-1 rounded-full bg-rose-950/80 border border-rose-500/70 text-rose-200';
+      const purgeGrams = meshAmsOn ? (dy * 0.18 * 2.4).toFixed(1) : '0.0';
+      document.getElementById('meshPurgeEst').textContent = `${purgeGrams} g`;
+    }
+
+    function setMeshLock(axis) {
+      meshLockAxis = (meshLockAxis === axis) ? null : axis;
+      ['X', 'Y', 'Z'].forEach(a => document.getElementById(`meshLock${a}`).classList.toggle('active', meshLockAxis === a));
+      document.getElementById('meshAxisHint').textContent = meshLockAxis ? `Rotate Lock: ${meshLockAxis}` : 'Mode: Orbit';
+    }
+
+    function applyMeshAmsColors() {
+      if (!meshBase || !meshArm || !meshCap) return;
+      meshBase.material.color.setHex(meshAmsOn ? 0xf97316 : 0x9ca3af);
+      meshArm.material.color.setHex(meshAmsOn ? 0x22d3ee : 0x9ca3af);
+      meshCap.material.color.setHex(meshAmsOn ? 0xa855f7 : 0x9ca3af);
+      document.getElementById('meshAmsToggle').textContent = meshAmsOn ? 'Color: AMS ON' : 'Color: OFF';
+      document.getElementById('meshAmsToggle').classList.toggle('active', meshAmsOn);
+      updateMeshReadouts();
+    }
+
+    function geometryToStlAscii(meshes, name) {
+      const out = [`solid ${name}`];
+      const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+      const cb = new THREE.Vector3(), ab = new THREE.Vector3();
+      meshes.forEach(m => {
+        m.updateMatrixWorld(true);
+        const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i += 3) {
+          vA.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+          vB.fromBufferAttribute(pos, i + 1).applyMatrix4(m.matrixWorld);
+          vC.fromBufferAttribute(pos, i + 2).applyMatrix4(m.matrixWorld);
+          cb.subVectors(vC, vB); ab.subVectors(vA, vB); cb.cross(ab).normalize();
+          out.push(`  facet normal ${cb.x.toFixed(4)} ${cb.y.toFixed(4)} ${cb.z.toFixed(4)}`);
+          out.push('    outer loop');
+          out.push(`      vertex ${vA.x.toFixed(3)} ${vA.z.toFixed(3)} ${vA.y.toFixed(3)}`);
+          out.push(`      vertex ${vB.x.toFixed(3)} ${vB.z.toFixed(3)} ${vB.y.toFixed(3)}`);
+          out.push(`      vertex ${vC.x.toFixed(3)} ${vC.z.toFixed(3)} ${vC.y.toFixed(3)}`);
+          out.push('    endloop');
+          out.push('  endfacet');
+        }
+      });
+      out.push(`endsolid ${name}`);
+      return out.join('\n');
+    }
+
+    function downloadTextFile(text, filename) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'application/sla' }));
+      a.download = filename; a.click();
+    }
+
+    function initMeshForge() {
+      const wrap = document.getElementById('meshViewportWrap');
+      if (meshInited) {
+        meshCamera.aspect = wrap.clientWidth / Math.max(1, wrap.clientHeight);
+        meshCamera.updateProjectionMatrix();
+        meshRenderer.setSize(wrap.clientWidth, wrap.clientHeight);
+        return;
+      }
+      if (!window.THREE) { setStatus('Three.js failed to load', 'bg-rose-500'); return; }
+      meshScene = new THREE.Scene();
+      meshCamera = new THREE.PerspectiveCamera(42, wrap.clientWidth / Math.max(1, wrap.clientHeight), 1, 2000);
+      meshRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      meshRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      meshRenderer.setSize(wrap.clientWidth, wrap.clientHeight);
+      wrap.appendChild(meshRenderer.domElement);
+
+      meshScene.add(new THREE.AmbientLight(0xffffff, 0.65));
+      const keyLight = new THREE.DirectionalLight(0xffedd5, 0.9);
+      keyLight.position.set(180, 320, 220);
+      meshScene.add(keyLight);
+
+      // 256 x 256 x 256 mm Bambu Lab P2S build volume wireframe
+      const grid = new THREE.GridHelper(BUILD_MM, 16, 0xf97316, 0x3b2a22);
+      meshScene.add(grid);
+      const envGeo = new THREE.BoxGeometry(BUILD_MM, BUILD_MM, BUILD_MM);
+      const envEdges = new THREE.EdgesGeometry(envGeo);
+      const envLine = new THREE.LineSegments(envEdges, new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.45 }));
+      envLine.position.y = BUILD_MM / 2;
+      meshScene.add(envLine);
+
+      // Cube-first articulated assembly
+      meshRoot = new THREE.Group();
+      meshBase = new THREE.Mesh(new THREE.BoxGeometry(90, 24, 90), new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.45 }));
+      meshBase.position.set(0, 12, 0);
+      meshRoot.add(meshBase);
+
+      meshArmPivot = new THREE.Group();
+      meshArmPivot.position.set(0, 24, 0);
+      meshArm = new THREE.Mesh(new THREE.BoxGeometry(36, 84, 36), new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.4 }));
+      meshArm.position.set(0, 42, 0);
+      meshArmPivot.add(meshArm);
+
+      meshCap = new THREE.Mesh(new THREE.BoxGeometry(58, 22, 58), new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.35 }));
+      meshCap.position.set(0, 95, 0);
+      meshArmPivot.add(meshCap);
+
+      meshRoot.add(meshArmPivot);
+      meshScene.add(meshRoot);
+
+      // Touch-first orbit / axis-locked object rotation + pinch zoom
+      let dragging = false, lastX = 0, lastY = 0, meshPinchDist = 0, moved = false;
+      const dom = meshRenderer.domElement;
+      dom.addEventListener('pointerdown', (e) => {
+        dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY;
+        dom.setPointerCapture(e.pointerId);
+      });
+      dom.addEventListener('pointermove', (e) => {
+        if (!dragging || meshPinchDist > 0) return;
+        const dx = e.clientX - lastX, dy = e.clientY - lastY;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+        lastX = e.clientX; lastY = e.clientY;
+        if (meshLockAxis === 'X') meshRoot.rotation.x += dy * 0.015;
+        else if (meshLockAxis === 'Y') meshRoot.rotation.y += dx * 0.015;
+        else if (meshLockAxis === 'Z') meshRoot.rotation.z -= dx * 0.015;
+        else { orbitTheta -= dx * 0.009; orbitPhi -= dy * 0.009; updateMeshCamera(); }
+        updateMeshReadouts();
+      });
+      dom.addEventListener('pointerup', () => {
+        if (!moved && meshLockAxis) setMeshLock(null);
+        dragging = false;
+      });
+      dom.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) meshPinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      }, { passive: true });
+      dom.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && meshPinchDist > 0) {
+          const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          orbitRadius *= (meshPinchDist / Math.max(10, d));
+          meshPinchDist = d; updateMeshCamera();
+        }
+      }, { passive: true });
+      dom.addEventListener('touchend', () => { meshPinchDist = 0; }, { passive: true });
+
+      // Controls
+      document.getElementById('meshLockX').onclick = () => setMeshLock('X');
+      document.getElementById('meshLockY').onclick = () => setMeshLock('Y');
+      document.getElementById('meshLockZ').onclick = () => setMeshLock('Z');
+      document.getElementById('meshResetCam').onclick = () => { orbitTheta = 0.72; orbitPhi = 1.05; orbitRadius = 380; updateMeshCamera(); };
+      document.getElementById('meshJointSlider').oninput = (e) => {
+        meshJointDeg = Number(e.target.value);
+        meshArmPivot.rotation.z = THREE.MathUtils.degToRad(meshJointDeg);
+        document.getElementById('meshJointVal').textContent = `${meshJointDeg}°`;
+        updateMeshReadouts();
+      };
+      document.getElementById('meshScaleSlider').oninput = (e) => {
+        const s = Number(e.target.value);
+        meshRoot.scale.set(s, s, s);
+        updateMeshReadouts();
+      };
+      document.getElementById('meshExplodeBtn').onclick = () => {
+        meshArmPivot.rotation.z = 0;
+        meshBase.position.set(-68, 12, 0);
+        meshArmPivot.position.set(0, 0, 0);
+        meshArm.position.set(0, 42, 0);
+        meshCap.position.set(78, 11, 0);
+        updateMeshReadouts();
+      };
+      document.getElementById('meshAssembleBtn').onclick = () => {
+        meshBase.position.set(0, 12, 0);
+        meshArmPivot.position.set(0, 24, 0);
+        meshArm.position.set(0, 42, 0);
+        meshCap.position.set(0, 95, 0);
+        updateMeshReadouts();
+      };
+      const animBtn = document.getElementById('meshAnimateBtn');
+      const startAnim = () => {
+        if (meshAnimating) return;
+        meshAnimating = true; animBtn.classList.add('active');
+        const step = () => {
+          if (!meshAnimating) return;
+          meshJointDeg = Math.round(Math.sin(Date.now() * 0.004) * 55);
+          meshArmPivot.rotation.z = THREE.MathUtils.degToRad(meshJointDeg);
+          document.getElementById('meshJointSlider').value = meshJointDeg;
+          document.getElementById('meshJointVal').textContent = `${meshJointDeg}°`;
+          meshAnimFrame = requestAnimationFrame(step);
+        };
+        step();
+      };
+      const stopAnim = () => { meshAnimating = false; animBtn.classList.remove('active'); if (meshAnimFrame) cancelAnimationFrame(meshAnimFrame); updateMeshReadouts(); };
+      animBtn.addEventListener('pointerdown', startAnim);
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => animBtn.addEventListener(ev, stopAnim));
+
+      document.getElementById('meshAmsToggle').onclick = () => { meshAmsOn = !meshAmsOn; applyMeshAmsColors(); };
+      document.getElementById('meshOverhangBtn').onclick = () => {
+        const tilt = Math.max(Math.abs(meshJointDeg), Math.round(THREE.MathUtils.radToDeg(Math.abs(meshRoot.rotation.x))));
+        const el = document.getElementById('meshOverhangOut');
+        if (tilt > 45) { el.textContent = `Supports Needed (${tilt}°)`; el.className = 'font-mono font-bold text-amber-300 mt-0.5'; }
+        else { el.textContent = `Print OK (${tilt}°)`; el.className = 'font-mono font-bold text-emerald-300 mt-0.5'; }
+      };
+      document.getElementById('meshExportCombinedBtn').onclick = () => {
+        downloadTextFile(geometryToStlAscii([meshBase, meshArm, meshCap], 'atlas_combined'), 'atlas_mesh_combined.stl');
+        setStatus('Exported combined STL', 'bg-emerald-400');
+      };
+      document.getElementById('meshExportSplitBtn').onclick = () => {
+        downloadTextFile(geometryToStlAscii([meshBase], 'atlas_base'), 'atlas_part1_base.stl');
+        downloadTextFile(geometryToStlAscii([meshArm], 'atlas_arm'), 'atlas_part2_arm.stl');
+        downloadTextFile(geometryToStlAscii([meshCap], 'atlas_cap'), 'atlas_part3_cap.stl');
+        setStatus('Exported 3 split STLs', 'bg-emerald-400');
+      };
+
+      updateMeshCamera();
+      updateMeshReadouts();
+      (function renderLoop() {
+        requestAnimationFrame(renderLoop);
+        if (!document.getElementById('tab-mesh').classList.contains('hidden')) meshRenderer.render(meshScene, meshCamera);
+      })();
+      meshInited = true;
+    }
+
     // 7. UI NAVIGATION & BACKUP
     const dashEl = document.getElementById('atlasDashboard');
     function setDashboardOpen(open) { dashEl.classList.toggle('hidden-dash', !open); if (open && !document.getElementById('tab-repeaters').classList.contains('hidden')) ensureRepeatersLoaded().then(() => setTimeout(() => leafletMap && leafletMap.invalidateSize(), 100)); }
@@ -1518,8 +1743,9 @@
     document.querySelectorAll('.wr-tab').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.wr-tab').forEach(b => b.classList.remove('active')); btn.classList.add('active');
-        ['board','repeaters','scripts','intel'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== btn.dataset.tab));
+        ['board','repeaters','scripts','mesh','intel'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== btn.dataset.tab));
         if (btn.dataset.tab === 'repeaters') ensureRepeatersLoaded().then(() => { initLeafletRepeaterMap(); setTimeout(() => leafletMap && leafletMap.invalidateSize(), 120); });
+        if (btn.dataset.tab === 'mesh') setTimeout(initMeshForge, 40);
       });
     });
     document.querySelectorAll('.scene-btn').forEach(btn => {
@@ -1533,7 +1759,7 @@
     });
     document.getElementById('dashExportBtn').addEventListener('click', () => {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(boardState, null, 2)], { type: 'application/json' }));
-      a.download = `atlas-v35-${activeBoardId}-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      a.download = `atlas-v36-${activeBoardId}-${new Date().toISOString().slice(0, 10)}.json`; a.click();
     });
     document.getElementById('dashImportInput').addEventListener('change', (e) => {
       const f = e.target.files[0]; if (!f) return;
@@ -1569,7 +1795,7 @@
     });
     if (getApiKey()) setStatus('Ready — Tap Atlas to talk', 'bg-emerald-400');
 
-    // 8. AVATAR (fixed resize) + GEMINI LIVE API
+    // 8. AVATAR + GEMINI LIVE API
     const avatarEl = document.getElementById('atlasAvatar'), homeDockEl = document.getElementById('atlasHomeDock');
     let avatarPos = 'right', avatarScale = parseFloat(localStorage.getItem('atlas_scale') || '1.0'), isSessionActive = false;
     function setAvatarScale(v) {
@@ -1632,7 +1858,7 @@
           const source = inputCtx.createMediaStreamSource(micStream); processor = inputCtx.createScriptProcessor(4096, 1, 1);
           source.connect(processor); processor.connect(inputCtx.destination);
           processor.onaudioprocess = (e) => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ realtimeInput: { audio: { data: ab2b64(f32to16k(e.inputBuffer.getChannelData(0), inputCtx.sampleRate)), mimeType: "audio/pcm;rate=16000" } } })); };
-          setStatus('Atlas v35 — Listening', 'bg-emerald-400 animate-pulse');
+          setStatus('Atlas v36 — Listening', 'bg-emerald-400 animate-pulse');
         } catch (_) { setStatus('Mic permission denied', 'bg-rose-500'); endLiveSession(); }
       };
       ws.onmessage = async (event) => {
