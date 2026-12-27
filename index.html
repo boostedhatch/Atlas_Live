@@ -116,17 +116,17 @@
     }
     .wr-panel { flex: 1; overflow-y: auto; padding: 12px 16px 80px; width: 100%; }
 
-    /* Free-Form Board Canvas + Unlimited Pinch-to-Zoom + Top-Left Tool Strip */
+    /* Free-Form Infinite Canvas + Midpoint Pinch-to-Zoom + Always-Connected Links */
     #wrBoardViewport {
-      position: relative; flex: 1; overflow: auto; touch-action: pan-x pan-y;
+      position: relative; flex: 1; overflow: hidden; touch-action: none;
       background-image: linear-gradient(rgba(234,88,12,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(234,88,12,0.05) 1px, transparent 1px);
       background-size: 36px 36px;
     }
     #wrBoardCanvas {
-      position: relative; width: 2200px; height: 1500px; min-width: 100%; min-height: 100%;
-      transform-origin: 0 0; will-change: transform;
+      position: absolute; top: 0; left: 0; width: 2200px; height: 1500px;
+      transform-origin: 0 0; will-change: transform; overflow: visible;
     }
-    #wrLinksSvg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+    #wrLinksSvg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
     #wrInkCanvas { position: absolute; inset: 0; width: 2200px; height: 1500px; z-index: 15; pointer-events: none; touch-action: none; }
     #wrInkCanvas.active-ink { pointer-events: auto; cursor: crosshair; }
     #wrBoardViewport.drop-hover { outline: 2px dashed rgba(249,115,22,0.85); outline-offset: -8px; }
@@ -327,7 +327,7 @@
     <!-- TAB: FREE-FORM BOARD CANVAS -->
     <div id="tab-board" class="flex-1 flex flex-col min-h-0 overflow-hidden relative">
       <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b border-orange-950/80 bg-[#0d0908]/90 shrink-0">
-        <div class="text-[10px] text-stone-400">Pinch to zoom · Top-left tools: <b>Draw / Text / Erase</b> · Long-press blank space for <b>Add Folder</b> · Tap cards for <b>Link / Resize / Rename</b></div>
+        <div class="text-[10px] text-stone-400">Drag blank space to roam · Pinch to zoom · Top-left tools: <b>Draw / Text / Erase</b> · Long-press blank space for <b>Add Folder</b> · Tap cards for <b>Link / Resize / Rename</b></div>
         <div class="flex items-center gap-1.5 flex-wrap">
           <button id="addNoteBtn" class="text-[10px] text-orange-100 bg-orange-900/40 hover:bg-orange-800/60 px-2.5 py-1 rounded border border-orange-700/60">+ Note</button>
           <button id="addFolderBtn" class="text-[10px] text-amber-200 bg-amber-900/35 hover:bg-amber-800/55 px-2.5 py-1 rounded border border-amber-600/60">+ Folder</button>
@@ -719,21 +719,27 @@
     }
     saveTickerPrefs(getTickerPrefs()); refreshTickerData(); setInterval(refreshTickerData, 90000);
 
-    // 4. WAR ROOM FREE-FORM CANVAS (Nodes, Text, Tables, Folders, Pinch-to-Zoom, Link/Unlink, Resize, Rename, Long-Press)
+    // 4. WAR ROOM INFINITE FREE-ROAM CANVAS (Midpoint Pinch-to-Zoom, Always-Connected Links, Nodes, Text, Tables, Folders, Long-Press)
     const BOARD_KEY = 'atlas_wr_board_v1', INK_KEY = 'atlas_wr_ink_v1';
     function loadBoard() {
       try { const d = JSON.parse(localStorage.getItem(BOARD_KEY) || '{}'); return { items: Array.isArray(d.items) ? d.items : [], links: Array.isArray(d.links) ? d.links : [] }; }
       catch (_) { return { items: [], links: [] }; }
     }
     let boardState = loadBoard(), selectedNodeId = null, resizingNodeId = null;
-    let boardZoom = 1, pinchStartDist = 0, pinchStartZoom = 1;
+    let boardZoom = 1, panX = 0, panY = 0;
+    let pinchStartDist = 0, pinchStartZoom = 1, pinchStartMid = null, pinchStartPan = null;
+    let isPanningBoard = false, panStart = null;
+    const boardViewport = document.getElementById('wrBoardViewport');
     const boardCanvasEl = document.getElementById('wrBoardCanvas');
     const nodesLayer = document.getElementById('wrNodesLayer'), linksSvg = document.getElementById('wrLinksSvg');
     const nodePopup = document.getElementById('wrNodePopup'), canvasPopup = document.getElementById('wrCanvasPopup');
 
-    function applyBoardZoom(z) {
-      boardZoom = Math.max(0.01, z);
-      boardCanvasEl.style.transform = `scale(${boardZoom})`;
+    function applyBoardTransform() {
+      boardZoom = Math.max(0.01, boardZoom);
+      boardCanvasEl.style.transform = `translate(${panX}px, ${panY}px) scale(${boardZoom})`;
+      const gs = Math.max(8, 36 * boardZoom);
+      boardViewport.style.backgroundSize = `${gs}px ${gs}px`;
+      boardViewport.style.backgroundPosition = `${panX}px ${panY}px`;
     }
 
     function saveBoard() {
@@ -766,8 +772,8 @@
         type: opts.type || 'note', title: opts.title || 'New Note',
         summary: opts.summary || '', url: opts.url || '', img: opts.img || '',
         columns: opts.columns || null, rows: opts.rows || null, sortCol: -1, sortAsc: true,
-        x: opts.x != null ? opts.x : 80 + (boardState.items.length * 24) % 300,
-        y: opts.y != null ? opts.y : 40 + (boardState.items.length * 24) % 240,
+        x: opts.x != null ? opts.x : (80 - panX) / boardZoom + (boardState.items.length * 24) % 240,
+        y: opts.y != null ? opts.y : (60 - panY) / boardZoom + (boardState.items.length * 24) % 180,
         w: opts.w || (opts.type === 'text' ? 180 : opts.type === 'folder' ? 190 : opts.type === 'table' ? 420 : 235),
         h: opts.h || (opts.type === 'text' ? 36 : opts.type === 'folder' ? 105 : opts.type === 'table' ? 240 : 140),
         folderId: opts.folderId || null
@@ -893,7 +899,7 @@
           const dx = (e.clientX - dragStart.x) / boardZoom, dy = (e.clientY - dragStart.y) / boardZoom;
           if (Math.abs(e.clientX - dragStart.x) > 6 || Math.abs(e.clientY - dragStart.y) > 6) moved = true;
           if (moved) {
-            item.x = Math.max(0, dragStart.ix + dx); item.y = Math.max(0, dragStart.iy + dy);
+            item.x = dragStart.ix + dx; item.y = dragStart.iy + dy;
             el.style.left = item.x + 'px'; el.style.top = item.y + 'px'; renderLinks();
             if (item.type !== 'folder') nodesLayer.querySelectorAll('.wr-folder').forEach(fEl => {
               const fr = fEl.getBoundingClientRect(); fEl.classList.toggle('folder-drop-target', e.clientX >= fr.left && e.clientX <= fr.right && e.clientY >= fr.top && e.clientY <= fr.bottom);
@@ -961,28 +967,42 @@
     });
 
     // Long-press on empty War Room space -> Add Text / Folder / Note / Image
-    const boardViewport = document.getElementById('wrBoardViewport');
     let lpTimer = null;
 
-    // Unlimited Pinch-to-Zoom on War Room Board
+    // True Midpoint Pinch-to-Zoom (stays centered right between your fingers)
     boardViewport.addEventListener('touchstart', (e) => {
       if (e.touches.length === 2) {
         clearTimeout(lpTimer);
+        isPanningBoard = false;
+        const rect = boardViewport.getBoundingClientRect();
         pinchStartDist = Math.hypot(
           e.touches[0].clientX - e.touches[1].clientX,
           e.touches[0].clientY - e.touches[1].clientY
         );
+        pinchStartMid = {
+          x: (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left,
+          y: (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top
+        };
         pinchStartZoom = boardZoom;
+        pinchStartPan = { x: panX, y: panY };
       }
     }, { passive: true });
     boardViewport.addEventListener('touchmove', (e) => {
       if (e.touches.length === 2 && pinchStartDist > 0) {
         e.preventDefault();
+        const rect = boardViewport.getBoundingClientRect();
         const dist = Math.hypot(
           e.touches[0].clientX - e.touches[1].clientX,
           e.touches[0].clientY - e.touches[1].clientY
         );
-        applyBoardZoom(pinchStartZoom * (dist / pinchStartDist));
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+        const newZoom = Math.max(0.01, pinchStartZoom * (dist / pinchStartDist));
+        const ratio = newZoom / pinchStartZoom;
+        panX = midX - (pinchStartMid.x - pinchStartPan.x) * ratio;
+        panY = midY - (pinchStartMid.y - pinchStartPan.y) * ratio;
+        boardZoom = newZoom;
+        applyBoardTransform();
       }
     }, { passive: false });
     boardViewport.addEventListener('touchend', () => {
@@ -992,7 +1012,7 @@
     function openCanvasMenu(clientX, clientY) {
       hidePopups();
       const rect = boardCanvasEl.getBoundingClientRect();
-      const cx = Math.max(20, (clientX - rect.left) / boardZoom), cy = Math.max(20, (clientY - rect.top) / boardZoom);
+      const cx = (clientX - rect.left) / boardZoom, cy = (clientY - rect.top) / boardZoom;
       canvasPopup.innerHTML = `<button id="cpText">+ Add Text</button><button id="cpFolder">+ Add Folder</button><button id="cpNote">+ Add Note</button><button id="cpImg">+ Add Image</button>`;
       canvasPopup.style.left = `${Math.min(window.innerWidth - 250, Math.max(8, clientX))}px`;
       canvasPopup.style.top = `${Math.min(window.innerHeight - 60, Math.max(40, clientY))}px`;
@@ -1007,8 +1027,8 @@
         if (e.target.closest('#wrToolStrip')) return;
         e.preventDefault();
         const rect = boardCanvasEl.getBoundingClientRect();
-        const cx = Math.max(10, (e.clientX - rect.left) / boardZoom);
-        const cy = Math.max(10, (e.clientY - rect.top) / boardZoom);
+        const cx = (e.clientX - rect.left) / boardZoom;
+        const cy = (e.clientY - rect.top) / boardZoom;
         const txt = prompt('Enter text:');
         if (txt !== null && txt.trim()) {
           createBoardItem({ type: 'text', title: txt.trim(), x: cx, y: cy });
@@ -1016,11 +1036,23 @@
         setWrTool('pointer');
         return;
       }
-      if (wrTool !== 'pointer' || e.target.closest('.wr-node')) return;
+      if (wrTool !== 'pointer' || e.target.closest('.wr-node') || e.target.closest('#wrToolStrip')) return;
       hidePopups(); selectedNodeId = null; renderBoard();
       clearTimeout(lpTimer); lpTimer = setTimeout(() => openCanvasMenu(e.clientX, e.clientY), 550);
+      isPanningBoard = true;
+      panStart = { x: e.clientX, y: e.clientY, px: panX, py: panY };
     });
-    ['pointerup','pointermove','pointercancel'].forEach(ev => boardViewport.addEventListener(ev, () => clearTimeout(lpTimer)));
+    boardViewport.addEventListener('pointermove', (e) => {
+      if (!isPanningBoard || !panStart || pinchStartDist > 0) return;
+      const dx = e.clientX - panStart.x, dy = e.clientY - panStart.y;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) clearTimeout(lpTimer);
+      panX = panStart.px + dx;
+      panY = panStart.py + dy;
+      applyBoardTransform();
+    });
+    ['pointerup','pointercancel'].forEach(ev => boardViewport.addEventListener(ev, () => {
+      clearTimeout(lpTimer); isPanningBoard = false; panStart = null;
+    }));
     boardViewport.addEventListener('contextmenu', (e) => { if (!e.target.closest('.wr-node')) { e.preventDefault(); openCanvasMenu(e.clientX, e.clientY); } });
 
     function compressImageFile(file) {
@@ -1044,7 +1076,7 @@
     boardViewport.addEventListener('drop', async (e) => {
       e.preventDefault(); boardViewport.classList.remove('drop-hover');
       const rect = boardCanvasEl.getBoundingClientRect();
-      const x = Math.max(20, (e.clientX - rect.left) / boardZoom - 80), y = Math.max(20, (e.clientY - rect.top) / boardZoom - 40);
+      const x = (e.clientX - rect.left) / boardZoom - 80, y = (e.clientY - rect.top) / boardZoom - 40;
       for (const f of e.dataTransfer.files) if (f.type.startsWith('image/')) createBoardItem({ type: 'image', title: f.name.replace(/\.[^.]+$/, ''), img: await compressImageFile(f), x, y, w: 260, h: 200 });
     });
     window.addEventListener('paste', async (e) => {
