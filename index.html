@@ -214,7 +214,7 @@
       box-shadow: 0 6px 20px rgba(0,0,0,0.55), inset 0 0 18px rgba(194,65,12,0.08);
       border-radius: 10px; padding: 10px; color: #f5f5f4;
       user-select: none; touch-action: none; transition: border-color 0.15s ease, box-shadow 0.15s ease;
-      display: flex; flex-direction: column;
+      display: flex; flex-direction: column; overflow: hidden;
     }
     .wr-node:hover { border-color: rgba(251,146,60,0.8); }
     .wr-node.selected-node {
@@ -237,6 +237,19 @@
       background: linear-gradient(145deg, rgba(44,24,10,0.95) 0%, rgba(18,12,8,0.97) 100%);
       border: 1.5px solid rgba(245,158,11,0.7);
     }
+    .wr-node-img-wrap {
+      position: relative; width: 100%; flex: 1; margin-top: 6px; border-radius: 6px; overflow: hidden;
+      border: 1px solid rgba(234,88,12,0.35); background: #090809;
+    }
+    .wr-node-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+    .wr-node-link-overlay {
+      position: absolute; top: 6px; right: 6px;
+      font-size: 9.5px; font-weight: 700; color: #ecfeff;
+      background: rgba(8, 51, 68, 0.88); border: 1px solid rgba(34, 211, 238, 0.7);
+      padding: 3px 7px; border-radius: 5px; text-decoration: none;
+      backdrop-filter: blur(4px);
+    }
+    .wr-node-link-overlay:hover { background: rgba(6, 78, 59, 0.95); }
     .wr-table-wrap { flex: 1; overflow: auto; margin-top: 6px; border: 1px solid rgba(234,88,12,0.28); border-radius: 6px; }
     .wr-table { width: 100%; border-collapse: collapse; font-size: 10px; text-align: left; }
     .wr-table th {
@@ -282,50 +295,35 @@
     .leaflet-popup-content-wrapper { background: #0e0a09; color: #f5f5f4; border: 1px solid rgba(34,211,238,0.6); }
     .leaflet-popup-tip { background: #0e0a09; }
 
+    /* Pulsing GPS "You Are Here" Dot on Comms Map */
+    .gps-pulse-wrap { position: relative; width: 18px; height: 18px; }
+    .gps-pulse-dot {
+      position: absolute; left: 4px; top: 4px; width: 10px; height: 10px;
+      border-radius: 9999px; background: #22d3ee; border: 2px solid #ffffff;
+      box-shadow: 0 0 8px rgba(34,211,238,0.9);
+    }
+    .gps-pulse-ring {
+      position: absolute; inset: 0; border-radius: 9999px;
+      border: 2px solid #22d3ee; opacity: 0.8;
+      animation: gpsPulse 1.8s ease-out infinite;
+    }
+    @keyframes gpsPulse { 0% { transform: scale(0.7); opacity: 0.9; } 100% { transform: scale(2.4); opacity: 0; } }
+
     /* War Room Leader-Line Callout Label for Repeaters */
-    .wr-callout-icon {
-      background: transparent !important;
-      border: none !important;
-      pointer-events: auto;
-    }
-    .wr-callout {
-      position: relative;
-      width: 0;
-      height: 0;
-      pointer-events: none;
-    }
-    .wr-callout-svg {
-      position: absolute;
-      left: 0;
-      top: 0;
-      overflow: visible;
-      pointer-events: none;
-    }
+    .wr-callout-icon { background: transparent !important; border: none !important; pointer-events: auto; }
+    .wr-callout { position: relative; width: 0; height: 0; pointer-events: none; }
+    .wr-callout-svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
     .wr-callout-text {
-      position: absolute;
-      left: 42px;
-      top: -54px;
-      white-space: nowrap;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      color: #f8fafc;
+      position: absolute; left: 42px; top: -54px; white-space: nowrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #f8fafc;
       text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 2px rgba(0, 0, 0, 0.95);
-      pointer-events: auto;
-      cursor: pointer;
+      pointer-events: auto; cursor: pointer;
     }
     .wr-callout-title {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      padding-bottom: 2px;
-      border-bottom: 1.5px solid #ffffff;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+      padding-bottom: 2px; border-bottom: 1.5px solid #ffffff;
     }
-    .wr-callout-sub {
-      font-size: 9px;
-      color: #cbd5e1;
-      margin-top: 2px;
-      letter-spacing: 0.04em;
-    }
+    .wr-callout-sub { font-size: 9px; color: #cbd5e1; margin-top: 2px; letter-spacing: 0.04em; }
 
     /* 3D Mesh / Forge Tab */
     #meshViewportWrap {
@@ -476,7 +474,7 @@
     <!-- TAB: FREE-FORM BOARD CANVAS -->
     <div id="tab-board" class="flex-1 flex flex-col min-h-0 overflow-hidden relative">
       <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 border-b border-orange-950/80 bg-[#0d0908]/90 shrink-0">
-        <div class="text-[10px] text-stone-400 w-full">Drag blank space to roam · Pinch to zoom · Bottom-right minimap to jump · Top-left tools: <b>Draw / Text / Erase</b> · Long-press blank space for <b>Paste / Folder</b></div>
+        <div class="text-[10px] text-stone-400 w-full">Drag blank space to roam · Pinch or scroll to zoom · Bottom-right minimap to jump · Top-left tools: <b>Draw / Text / Erase</b> · Long-press blank space for <b>Paste / Folder</b></div>
         <div class="flex items-center gap-1.5 flex-wrap w-full">
           <button id="addNoteBtn" class="text-[10px] text-orange-100 bg-orange-900/40 hover:bg-orange-800/60 px-2.5 py-1 rounded border border-orange-700/60">+ Note</button>
           <button id="addFolderBtn" class="text-[10px] text-amber-200 bg-amber-900/35 hover:bg-amber-800/55 px-2.5 py-1 rounded border border-amber-600/60">+ Folder</button>
@@ -516,15 +514,17 @@
             <div class="text-xs font-bold uppercase tracking-wider text-cyan-300">Comms — US Amateur Radio Repeaters</div>
             <div class="text-[11px] text-stone-400">Tap any repeater dot to open its details right next to the pin.</div>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
             <input id="repeaterSearchInput" type="text" placeholder="Filter callsign / city / freq..." class="bg-[#120e0c] border border-orange-900/60 rounded-lg px-2.5 py-1.5 text-xs text-orange-50 focus:outline-none focus:border-cyan-400" />
+            <button id="centerOnMeBtn" class="bg-emerald-700/80 hover:bg-emerald-600 text-emerald-50 text-[11px] font-semibold px-3 py-1.5 rounded-lg">Center on Me</button>
             <button id="reloadRepeatersBtn" class="bg-cyan-700/80 hover:bg-cyan-600 text-cyan-50 text-[11px] font-semibold px-3 py-1.5 rounded-lg">Refresh</button>
           </div>
         </div>
-        <div class="flex items-center gap-4 text-[10px] text-stone-300">
+        <div class="flex items-center gap-4 text-[10px] text-stone-300 flex-wrap">
           <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>2m VHF (144–148 MHz)</span>
           <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-orange-400"></span>70cm UHF (420–450 MHz)</span>
           <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-violet-400"></span>Other Bands</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-300 border border-white"></span>My GPS</span>
           <span id="repeaterMapCount" class="ml-auto font-mono text-cyan-300">0 shown</span>
         </div>
         <div id="repeaterMap"></div>
@@ -805,9 +805,8 @@
       } catch (_) {}
     })();
 
-    // 2. US HAM RADIO REPEATERS (COMMS — Offline US State Borders + Local SC Repeaters + War Room Leader-Line Callout)
+    // 2. US HAM RADIO REPEATERS (COMMS — Offline US State Borders + Local SC Repeaters + Leader-Line Callout + Live GPS)
     const BUILTIN_REPEATERS = [
-      // Summerville / Knightsville / Dorchester / St. George
       { callsign: 'W4ANK', frequency: 147.270, offset: +0.6, tone: '123.0', mode: 'FM / Dorchester EOC', city: 'Summerville, SC', lat: 33.0185, lng: -80.1756 },
       { callsign: 'KT4YW', frequency: 146.835, offset: -0.6, tone: 'None', mode: 'FM (I-26)', city: 'Summerville, SC', lat: 33.0389, lng: -80.1544 },
       { callsign: 'W1GRE', frequency: 146.970, offset: -0.6, tone: '123.0', mode: 'FM / Summerville Med', city: 'Summerville, SC', lat: 32.9658, lng: -80.1575 },
@@ -816,15 +815,11 @@
       { callsign: 'W4HNK', frequency: 147.180, offset: +0.6, tone: '123.0', mode: 'FM', city: 'Dorchester, SC', lat: 33.1419, lng: -80.3508 },
       { callsign: 'W4HNK', frequency: 443.800, offset: +5.0, tone: '123.0', mode: 'FM', city: 'Dorchester, SC', lat: 33.1419, lng: -80.3508 },
       { callsign: 'K4ILT', frequency: 147.075, offset: +0.6, tone: '103.5', mode: 'FM', city: 'St. George, SC', lat: 33.1736, lng: -80.5739 },
-
-      // Goose Creek / Moncks Corner / North Charleston
       { callsign: 'W4BRK', frequency: 146.610, offset: -0.6, tone: '123.0', mode: 'FM', city: 'Goose Creek, SC', lat: 33.1256, lng: -80.0389 },
       { callsign: 'W4HRS', frequency: 146.730, offset: -0.6, tone: '123.0', mode: 'FM / Trident Med', city: 'North Charleston, SC', lat: 32.9764, lng: -80.0733 },
       { callsign: 'W4HRS', frequency: 442.150, offset: +5.0, tone: '123.0', mode: 'FM / Trident Med', city: 'North Charleston, SC', lat: 32.9764, lng: -80.0733 },
       { callsign: 'W4HRS', frequency: 145.490, offset: -0.6, tone: '103.5', mode: 'FM / Moncks Corner EOC', city: 'Moncks Corner, SC', lat: 33.1989, lng: -80.0069 },
       { callsign: 'WD4NUN', frequency: 147.150, offset: +0.6, tone: '91.5', mode: 'FM', city: 'Moncks Corner, SC', lat: 33.1989, lng: -80.0069 },
-
-      // Charleston / Awendaw / Wallace / Seabrook Island
       { callsign: 'W4HRS', frequency: 145.450, offset: -0.6, tone: '123.0', mode: 'FM / MUSC Rutledge', city: 'Charleston, SC', lat: 32.7842, lng: -79.9450 },
       { callsign: 'W4HRS', frequency: 444.825, offset: +5.0, tone: '123.0', mode: 'FM / MUSC Rutledge', city: 'Charleston, SC', lat: 32.7842, lng: -79.9450 },
       { callsign: 'W4HRS', frequency: 444.550, offset: +5.0, tone: '123.0', mode: 'FM / St. Francis Hosp', city: 'West Ashley, SC', lat: 32.8083, lng: -80.0419 },
@@ -834,8 +829,6 @@
       { callsign: 'WR4SC', frequency: 441.575, offset: +5.0, tone: '123.0', mode: 'FM / SCHEART *53', city: 'Wallace Tower, SC', lat: 32.8022, lng: -80.0236 },
       { callsign: 'WR4SC', frequency: 146.760, offset: -0.6, tone: '123.0', mode: 'FM / SCHEART *31', city: 'Awendaw (Ch 5), SC', lat: 32.9244, lng: -79.6994 },
       { callsign: 'WR4SC', frequency: 441.725, offset: +5.0, tone: '123.0', mode: 'FM / SCHEART *51', city: 'Awendaw (Ch 5), SC', lat: 32.9244, lng: -79.6994 },
-
-      // White Hall / Walterboro / Colleton / Ridgeland / Beaufort
       { callsign: 'WR4SC', frequency: 146.715, offset: -0.6, tone: '123.0', mode: 'FM / SCHEART *34', city: 'White Hall (SCETV), SC', lat: 32.7119, lng: -80.6817 },
       { callsign: 'WR4SC', frequency: 441.675, offset: +5.0, tone: '123.0', mode: 'FM / SCHEART *54', city: 'White Hall (SCETV), SC', lat: 32.7119, lng: -80.6817 },
       { callsign: 'WA4SJS', frequency: 146.910, offset: -0.6, tone: '156.7', mode: 'FM', city: 'White Hall (SCETV), SC', lat: 32.7119, lng: -80.6817 },
@@ -843,8 +836,6 @@
       { callsign: 'W4HRS', frequency: 444.850, offset: +5.0, tone: '123.0', mode: 'FM / Colleton Med', city: 'Walterboro, SC', lat: 32.9219, lng: -80.6750 },
       { callsign: 'W4BFT', frequency: 146.670, offset: -0.6, tone: '123.0', mode: 'FM / SCHEART', city: 'Beaufort, SC', lat: 32.4316, lng: -80.6698 },
       { callsign: 'K4HHI', frequency: 444.925, offset: +5.0, tone: '103.5', mode: 'FM / SCHEART', city: 'Ridgeland, SC', lat: 32.4807, lng: -80.9804 },
-
-      // Surrounding SC / Regional
       { callsign: 'WR4SC', frequency: 146.880, offset: -0.6, tone: '123.0', mode: 'FM / SCHEART *39', city: 'Orangeburg, SC', lat: 33.5431, lng: -80.8242 },
       { callsign: 'WR4SC', frequency: 441.750, offset: +5.0, tone: '123.0', mode: 'FM / SCHEART *59', city: 'Orangeburg, SC', lat: 33.5431, lng: -80.8242 },
       { callsign: 'W4HRS', frequency: 146.700, offset: -0.6, tone: '123.0', mode: 'FM / Georgetown Hosp', city: 'Georgetown, SC', lat: 33.3794, lng: -79.2847 },
@@ -855,26 +846,23 @@
 
     let repeaterData = [...BUILTIN_REPEATERS];
     let repeatersLoaded = false, leafletMap = null, leafletLayer = null, statesGeoLayer = null, activeCalloutMarker = null;
+    let gpsMarker = null, gpsCircle = null, gpsWatchId = null, lastUserCoords = null;
 
     function bandHex(freqMhz) {
       return (freqMhz >= 144 && freqMhz <= 148) ? '#22d3ee' : (freqMhz >= 420 && freqMhz <= 450) ? '#fb923c' : '#c084fc';
     }
-
     function clearRepeaterCallout() {
       if (activeCalloutMarker && leafletMap) {
         leafletMap.removeLayer(activeCalloutMarker);
         activeCalloutMarker = null;
       }
     }
-
     function showRepeaterCallout(r) {
       clearRepeaterCallout();
       if (!leafletMap) return;
-
       const sign = r.offset >= 0 ? '+' : '';
       const freqLabel = `${Number(r.frequency).toFixed(3)} MHz`;
       const accent = bandHex(r.frequency);
-
       const calloutHtml = `
         <div class="wr-callout">
           <svg class="wr-callout-svg" width="46" height="46" viewBox="0 0 46 46">
@@ -885,47 +873,72 @@
             <div class="wr-callout-title" style="border-bottom-color:${accent};">
               ${escapeHtml(r.callsign)} <span style="color:${accent};">${freqLabel}</span>
             </div>
-            <div class="wr-callout-sub">
-              ${sign}${r.offset} · TONE ${escapeHtml(r.tone)} · ${escapeHtml(r.mode)}
-            </div>
-            <div class="wr-callout-sub" style="color:#94a3b8;">
-              ${escapeHtml(r.city)}
-            </div>
+            <div class="wr-callout-sub">${sign}${r.offset} · TONE ${escapeHtml(r.tone)} · ${escapeHtml(r.mode)}</div>
+            <div class="wr-callout-sub" style="color:#94a3b8;">${escapeHtml(r.city)}</div>
           </div>
         </div>
       `;
-
       activeCalloutMarker = L.marker([r.lat, r.lng], {
         zIndexOffset: 1000,
-        icon: L.divIcon({
-          className: 'wr-callout-icon',
-          html: calloutHtml,
-          iconSize: [0, 0],
-          iconAnchor: [0, 0]
-        })
+        icon: L.divIcon({ className: 'wr-callout-icon', html: calloutHtml, iconSize: [0, 0], iconAnchor: [0, 0] })
       }).addTo(leafletMap);
-
       const el = activeCalloutMarker.getElement();
-      if (el) {
-        el.querySelector('.wr-callout-text')?.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          clearRepeaterCallout();
-        });
-      }
+      if (el) el.querySelector('.wr-callout-text')?.addEventListener('click', (ev) => { ev.stopPropagation(); clearRepeaterCallout(); });
     }
+
+    function startCommsGpsWatch() {
+      if (!('geolocation' in navigator) || !leafletMap || gpsWatchId !== null) return;
+      gpsWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const lat = pos.coords.latitude, lng = pos.coords.longitude, acc = pos.coords.accuracy || 25;
+          lastUserCoords = [lat, lng];
+          if (!gpsMarker) {
+            gpsMarker = L.marker([lat, lng], {
+              zIndexOffset: 900,
+              icon: L.divIcon({
+                className: 'gps-marker-icon',
+                html: '<div class="gps-pulse-wrap"><div class="gps-pulse-ring"></div><div class="gps-pulse-dot"></div></div>',
+                iconSize: [18, 18], iconAnchor: [9, 9]
+              })
+            }).bindPopup('You Are Here').addTo(leafletMap);
+            gpsCircle = L.circle([lat, lng], {
+              radius: acc, color: '#22d3ee', weight: 1, fillColor: '#22d3ee', fillOpacity: 0.12, interactive: false
+            }).addTo(leafletMap);
+          } else {
+            gpsMarker.setLatLng([lat, lng]);
+            gpsCircle.setLatLng([lat, lng]).setRadius(acc);
+          }
+        },
+        (err) => console.warn('Comms GPS error:', err),
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+      );
+    }
+
+    document.getElementById('centerOnMeBtn')?.addEventListener('click', () => {
+      if (!leafletMap) return;
+      if (lastUserCoords) {
+        leafletMap.setView(lastUserCoords, Math.max(leafletMap.getZoom(), 11));
+      } else if ('geolocation' in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            lastUserCoords = [pos.coords.latitude, pos.coords.longitude];
+            startCommsGpsWatch();
+            leafletMap.setView(lastUserCoords, 11);
+          },
+          () => setStatus('GPS permission denied', 'bg-rose-500')
+        );
+      }
+    });
 
     async function initLeafletRepeaterMap() {
       const mapEl = document.getElementById('repeaterMap');
       if (!mapEl || !window.L) return;
-
       if (!leafletMap) {
         leafletMap = L.map('repeaterMap', { center: [32.92, -80.25], zoom: 9, preferCanvas: true });
         L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-          attribution: '&copy; Esri',
-          maxZoom: 16
+          attribution: '&copy; Esri', maxZoom: 16
         }).addTo(leafletMap);
         leafletLayer = L.layerGroup().addTo(leafletMap);
-
         try {
           const usGeo = await fetch('https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json').then(r => r.json());
           statesGeoLayer = L.geoJSON(usGeo, {
@@ -933,20 +946,16 @@
             onEachFeature: (feature, layer) => {
               const stName = feature.properties?.name;
               if (stName && layer.getBounds) {
-                const center = layer.getBounds().getCenter();
-                L.marker(center, {
+                L.marker(layer.getBounds().getCenter(), {
                   interactive: false,
-                  icon: L.divIcon({
-                    className: 'us-state-lbl',
-                    html: `<span style="font-size:9px;color:rgba(186,230,253,0.55);font-weight:700;text-transform:uppercase;white-space:nowrap;">${escapeHtml(stName)}</span>`
-                  })
+                  icon: L.divIcon({ className: 'us-state-lbl', html: `<span style="font-size:9px;color:rgba(186,230,253,0.55);font-weight:700;text-transform:uppercase;white-space:nowrap;">${escapeHtml(stName)}</span>` })
                 }).addTo(leafletMap);
               }
             }
           }).addTo(leafletMap);
         } catch (_) {}
       }
-
+      startCommsGpsWatch();
       setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 80);
     }
 
@@ -968,33 +977,25 @@
                 const off = Number(r.offset) > 1000 ? Number(r.offset) / 1e6 : Number(r.offset || 0);
                 return {
                   callsign: String(r.callsign || 'UNK').toUpperCase(),
-                  frequency: Number(f.toFixed(4)),
-                  offset: Number(off.toFixed(3)),
+                  frequency: Number(f.toFixed(4)), offset: Number(off.toFixed(3)),
                   tone: String(r.decode || r.encode || r.tone || 'CSQ'),
-                  mode: String(r.modes || r.mode || 'FM'),
-                  city: String(r.city || r.location || 'USA'),
-                  lat: Number(r.latitude),
-                  lng: Number(r.longitude)
+                  mode: String(r.modes || r.mode || 'FM'), city: String(r.city || r.location || 'USA'),
+                  lat: Number(r.latitude), lng: Number(r.longitude)
                 };
               });
           }
         } catch (_) {}
-
         repeaterData = parsed.length > 0 ? parsed : [...BUILTIN_REPEATERS];
         repeaterPoints.removeAll();
         repeaterData.forEach((r, idx) => {
           repeaterPoints.add({
-            id: `rep_${idx}`,
-            position: Cesium.Cartesian3.fromDegrees(r.lng, r.lat),
+            id: `rep_${idx}`, position: Cesium.Cartesian3.fromDegrees(r.lng, r.lat),
             color: Cesium.Color.fromCssColorString(bandHex(r.frequency)),
-            pixelSize: 5,
-            outlineColor: Cesium.Color.BLACK,
-            outlineWidth: 1
+            pixelSize: 5, outlineColor: Cesium.Color.BLACK, outlineWidth: 1
           });
         });
         repeatersLoaded = true;
       }
-
       document.getElementById('teleNodes').textContent = `${repeaterData.length.toLocaleString()} REPEATERS`;
       renderRepeaterTab(document.getElementById('repeaterSearchInput')?.value || '');
       setStatus(`Loaded ${repeaterData.length.toLocaleString()} repeaters`, 'bg-cyan-400');
@@ -1003,45 +1004,23 @@
     async function renderRepeaterTab(filterText) {
       await initLeafletRepeaterMap();
       clearRepeaterCallout();
-
-      if (leafletMap && !leafletMap._wrClickBound) {
-        leafletMap.on('click', clearRepeaterCallout);
-        leafletMap._wrClickBound = true;
-      }
-
+      if (leafletMap && !leafletMap._wrClickBound) { leafletMap.on('click', clearRepeaterCallout); leafletMap._wrClickBound = true; }
       const q = String(filterText || '').trim().toLowerCase();
-      const matches = repeaterData.filter(r =>
-        !q ||
-        r.callsign.toLowerCase().includes(q) ||
-        r.city.toLowerCase().includes(q) ||
-        String(r.frequency).includes(q) ||
-        r.mode.toLowerCase().includes(q)
-      );
-
+      const matches = repeaterData.filter(r => !q || r.callsign.toLowerCase().includes(q) || r.city.toLowerCase().includes(q) || String(r.frequency).includes(q) || r.mode.toLowerCase().includes(q));
       document.getElementById('repeaterMapCount').textContent = `${matches.length.toLocaleString()} shown`;
       if (leafletLayer) {
         leafletLayer.clearLayers();
         matches.slice(0, 3000).forEach(r => {
-          const m = L.circleMarker([r.lat, r.lng], {
-            radius: 5.5,
-            color: '#000',
-            weight: 1,
-            fillColor: bandHex(r.frequency),
-            fillOpacity: 0.92
-          });
-          m.on('click', (e) => {
-            L.DomEvent.stopPropagation(e);
-            showRepeaterCallout(r);
-          });
+          const m = L.circleMarker([r.lat, r.lng], { radius: 5.5, color: '#000', weight: 1, fillColor: bandHex(r.frequency), fillOpacity: 0.92 });
+          m.on('click', (e) => { L.DomEvent.stopPropagation(e); showRepeaterCallout(r); });
           m.addTo(leafletLayer);
         });
       }
     }
-
     document.getElementById('repeaterSearchInput')?.addEventListener('input', (e) => renderRepeaterTab(e.target.value));
     document.getElementById('reloadRepeatersBtn')?.addEventListener('click', () => ensureRepeatersLoaded(true));
 
-    // 3. TICKER ENGINE
+    // 3. TICKER ENGINE (with error logging & clean fallback handling)
     const TICKER_PREFS_KEY = 'atlas_ticker_prefs_v2';
     function getTickerPrefs() {
       try { return Object.assign({ enabled: true, showNews: true, showSports: true, showStocks: true }, JSON.parse(localStorage.getItem(TICKER_PREFS_KEY) || '{}')); }
@@ -1058,49 +1037,65 @@
           { tag: 'NBA', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard' }
         ]) {
           try {
-            const res = await fetch(lg.url); if (!res.ok) continue;
+            const res = await fetch(lg.url);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
             (data.events || []).slice(0, 3).forEach(ev => {
               const comp = ev.competitions && ev.competitions[0]; if (!comp) return;
               const away = comp.competitors.find(c => c.homeAway === 'away'), home = comp.competitors.find(c => c.homeAway === 'home');
               if (!away || !home) return;
-              items.push(`<span class="ticker-tag">${lg.tag}</span>${away.team.abbreviation} ${escapeHtml(away.score || '')} - ${home.team.abbreviation} ${escapeHtml(home.score || '')}`);
+              const scorePart = (away.score || home.score) ? `${escapeHtml(away.score || '0')} - ${escapeHtml(home.score || '0')}` : escapeHtml(ev.status?.type?.shortDetail || 'SCHED');
+              items.push(`<span class="ticker-tag">${lg.tag}</span>${away.team.abbreviation} ${scorePart} ${home.team.abbreviation}`);
             });
-          } catch (_) {}
+          } catch (err) {
+            console.warn(`Ticker ${lg.tag} fetch failed:`, err);
+          }
         }
       }
       if (prefs.showStocks) {
         const fhKey = localStorage.getItem('finnhub_api_key') || '';
         for (const sym of ['SPCX', 'TSLA']) {
-          if (fhKey) {
-            try {
-              const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${sym}&token=${encodeURIComponent(fhKey)}`);
-              if (res.ok) { const q = await res.json(); if (q && q.c) items.push(`<span class="ticker-tag">${sym}</span>$${q.c.toFixed(2)}`); }
-            } catch (_) {}
+          if (!fhKey) continue;
+          try {
+            const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(sym)}&token=${encodeURIComponent(fhKey)}`);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const q = await res.json();
+            if (q && typeof q.c === 'number' && q.c > 0) items.push(`<span class="ticker-tag">${sym}</span>$${q.c.toFixed(2)}`);
+          } catch (err) {
+            console.warn(`Ticker ${sym} fetch failed:`, err);
           }
         }
         try {
           const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,dogecoin&vs_currencies=usd&include_24hr_change=true');
-          if (res.ok) {
-            const d = await res.json();
-            if (d.bitcoin) items.push(`<span class="ticker-tag">BTC</span>$${Math.round(d.bitcoin.usd).toLocaleString()}`);
-            if (d.dogecoin) items.push(`<span class="ticker-tag">DOGE</span>$${d.dogecoin.usd.toFixed(4)}`);
-          }
-        } catch (_) {}
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const d = await res.json();
+          if (d.bitcoin?.usd != null) items.push(`<span class="ticker-tag">BTC</span>$${Math.round(d.bitcoin.usd).toLocaleString()}`);
+          if (d.dogecoin?.usd != null) items.push(`<span class="ticker-tag">DOGE</span>$${Number(d.dogecoin.usd).toFixed(4)}`);
+        } catch (err) {
+          console.warn('Ticker CoinGecko fetch failed:', err);
+        }
       }
-      track.innerHTML = (items.length ? items : ['<span class="ticker-tag">ATLAS</span>Ticker active.']).join('<span class="ticker-sep">•</span>');
+      if (!items.length) {
+        const missingKey = prefs.showStocks && !(localStorage.getItem('finnhub_api_key') || '');
+        items.push(
+          missingKey
+            ? '<span class="ticker-tag">ATLAS</span>No live feeds returned (add Finnhub key for SPCX/TSLA; check network/rate limits)'
+            : '<span class="ticker-tag">ATLAS</span>Feeds temporarily unavailable (rate limit or offline)'
+        );
+      }
+      track.innerHTML = items.join('<span class="ticker-sep">•</span>');
     }
     saveTickerPrefs(getTickerPrefs()); refreshTickerData(); setInterval(refreshTickerData, 90000);
 
-    // 4. WAR ROOM MULTI-BOARD + MINIMAP
+    // 4. WAR ROOM MULTI-BOARD + PINCH/WHEEL ZOOM + MINIMAP DRAG PAN + IMAGE/LINK CARDS
     const BOARDS_INDEX_KEY = 'atlas_wr_boards_index_v1', ACTIVE_BOARD_KEY = 'atlas_wr_active_board_v1', WORLD_W = 2200, WORLD_H = 1500;
     let boardList = (() => { try { const l = JSON.parse(localStorage.getItem(BOARDS_INDEX_KEY) || 'null'); return Array.isArray(l) && l.length ? l : [{ id: 'tab_1', name: 'New Tab' }]; } catch (_) { return [{ id: 'tab_1', name: 'New Tab' }]; } })();
     let activeBoardId = localStorage.getItem(ACTIVE_BOARD_KEY) || boardList[0].id;
-    const boardKey = (id) => `atlas_wr_board_${id}`, inkKey = (id) => `atlas_wr_ink_${id}`, camKey = (id) => `atlas_wr_cam_${id}`;
+    const boardKey = (id) => `atlas_wr_board_${id}`, camKey = (id) => `atlas_wr_cam_${id}`;
     const tabsWrap = document.getElementById('wrBoardTabsWrap'), tabPopup = document.getElementById('wrTabPopup');
     function hidePopups() { nodePopup.classList.add('hidden'); canvasPopup.classList.add('hidden'); tabPopup.classList.add('hidden'); }
     function loadBoard(id = activeBoardId) { try { const d = JSON.parse(localStorage.getItem(boardKey(id)) || '{}'); return { items: Array.isArray(d.items) ? d.items : [], links: Array.isArray(d.links) ? d.links : [] }; } catch (_) { return { items: [], links: [] }; } }
-    let boardState = loadBoard(activeBoardId), selectedNodeId = null, resizingNodeId = null, boardZoom = 1, panX = 0, panY = 0;
+    let boardState = loadBoard(activeBoardId), boardZoom = 1, panX = 0, panY = 0;
     const boardViewport = document.getElementById('wrBoardViewport'), boardCanvasEl = document.getElementById('wrBoardCanvas');
     const nodesLayer = document.getElementById('wrNodesLayer'), linksSvg = document.getElementById('wrLinksSvg');
     const nodePopup = document.getElementById('wrNodePopup'), canvasPopup = document.getElementById('wrCanvasPopup');
@@ -1125,6 +1120,16 @@
       boardCanvasEl.style.transform = `translate(${panX}px, ${panY}px) scale(${boardZoom})`;
       renderMinimap();
     }
+    function zoomBoardAt(nextZoom, clientX, clientY) {
+      const clamped = Math.max(0.25, Math.min(3.5, nextZoom));
+      const rect = boardViewport.getBoundingClientRect();
+      const vx = clientX - rect.left, vy = clientY - rect.top;
+      const worldX = (vx - panX) / boardZoom, worldY = (vy - panY) / boardZoom;
+      boardZoom = clamped;
+      panX = vx - worldX * boardZoom;
+      panY = vy - worldY * boardZoom;
+      applyBoardTransform();
+    }
     function saveBoard() {
       try { localStorage.setItem(boardKey(activeBoardId), JSON.stringify(boardState)); localStorage.setItem(camKey(activeBoardId), JSON.stringify({ panX, panY, boardZoom })); } catch (_) {}
       const n = boardState.items.length;
@@ -1140,17 +1145,53 @@
         return `<line x1="${a.x + (a.w||220)/2}" y1="${a.y + (a.h||120)/2}" x2="${b.x + (b.w||220)/2}" y2="${b.y + (b.h||120)/2}" stroke="#fb923c" stroke-width="2.5" />`;
       }).join('');
     }
-    function createBoardItem(opts) {
-      const item = { id: 'n_' + Date.now(), type: opts.type || 'note', title: opts.title || 'Note', summary: opts.summary || '', url: opts.url || '', img: opts.img || '', x: opts.x ?? 80, y: opts.y ?? 60, w: opts.w || 235, h: opts.h || 140 };
+    function ensureBoardTabByName(tabName) {
+      if (!tabName) return activeBoardId;
+      const norm = String(tabName).trim().toLowerCase();
+      let found = boardList.find(b => b.name.trim().toLowerCase() === norm);
+      if (!found) {
+        const id = 'b_' + Date.now();
+        found = { id, name: String(tabName).trim() };
+        boardList.push(found);
+      }
+      activeBoardId = found.id;
+      boardState = loadBoard(activeBoardId);
+      saveBoardsIndex();
+      return activeBoardId;
+    }
+    function createBoardItem(opts, targetTabName = null) {
+      if (targetTabName) ensureBoardTabByName(targetTabName);
+      const item = {
+        id: 'n_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        type: opts.type || 'note',
+        title: opts.title || 'Note',
+        summary: opts.summary || '',
+        url: opts.url || '',
+        img: opts.img || '',
+        dateRange: opts.dateRange || '',
+        x: opts.x ?? 80 + (boardState.items.length % 5) * 32,
+        y: opts.y ?? 60 + (boardState.items.length % 5) * 26,
+        w: opts.w || (opts.img ? 260 : 235),
+        h: opts.h || (opts.img ? 210 : 140)
+      };
       boardState.items.push(item); saveBoard(); renderBoard(); return item;
     }
     function renderBoard() {
-      nodesLayer.innerHTML = boardState.items.filter(i => !i.folderId).map(item => `
-        <div class="wr-node" data-id="${item.id}" style="left:${item.x}px;top:${item.y}px;width:${item.w}px;height:${item.h}px;">
-          <div class="text-xs font-bold text-orange-50 truncate">${escapeHtml(item.title)}</div>
-          <div class="text-[11px] text-stone-300 mt-1 overflow-hidden">${escapeHtml(item.summary)}</div>
-        </div>
-      `).join('');
+      nodesLayer.innerHTML = boardState.items.filter(i => !i.folderId).map(item => {
+        const linkBtn = item.url ? `<a class="wr-node-link-overlay" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" onpointerdown="event.stopPropagation()">Open &nearr;</a>` : '';
+        const mediaBlock = item.img
+          ? `<div class="wr-node-img-wrap"><img src="${escapeHtml(item.img)}" alt="${escapeHtml(item.title)}" />${linkBtn}</div>`
+          : (item.url ? `<a class="text-[10px] text-cyan-300 underline mt-1 truncate" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" onpointerdown="event.stopPropagation()">${escapeHtml(item.url)}</a>` : '');
+        const dateTag = item.dateRange ? `<div class="text-[9px] text-amber-300 font-mono mt-0.5">${escapeHtml(item.dateRange)}</div>` : '';
+        return `
+          <div class="wr-node" data-id="${item.id}" style="left:${item.x}px;top:${item.y}px;width:${item.w}px;height:${item.h}px;">
+            <div class="text-xs font-bold text-orange-50 truncate">${escapeHtml(item.title)}</div>
+            ${dateTag}
+            ${item.summary ? `<div class="text-[11px] text-stone-300 mt-1 overflow-hidden">${escapeHtml(item.summary)}</div>` : ''}
+            ${mediaBlock}
+          </div>
+        `;
+      }).join('');
       renderLinks(); saveBoard();
     }
     function saveBoardsIndex() { localStorage.setItem(BOARDS_INDEX_KEY, JSON.stringify(boardList)); localStorage.setItem(ACTIVE_BOARD_KEY, activeBoardId); renderBoardTabs(); }
@@ -1168,9 +1209,21 @@
     }
     renderBoardTabs(); renderBoard();
 
+    // Board pan + drag + multi-touch pinch-to-zoom + wheel zoom
     let panningBoard = false, panStart = null, draggingItem = null, dragStart = null;
+    const activePointers = new Map();
+    let pinchStartDist = 0, pinchStartZoom = 1;
+
     boardViewport.addEventListener('pointerdown', (e) => {
       if (e.target.closest('#wrMinimap') || e.target.closest('#wrToolStrip')) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 2) {
+        panningBoard = false; draggingItem = null;
+        const pts = Array.from(activePointers.values());
+        pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        pinchStartZoom = boardZoom;
+        return;
+      }
       const nEl = e.target.closest('.wr-node');
       if (nEl) {
         draggingItem = boardState.items.find(i => i.id === nEl.dataset.id);
@@ -1180,6 +1233,14 @@
       }
     });
     window.addEventListener('pointermove', (e) => {
+      if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        const midX = (pts[0].x + pts[1].x) / 2, midY = (pts[0].y + pts[1].y) / 2;
+        zoomBoardAt(pinchStartZoom * (dist / pinchStartDist), midX, midY);
+        return;
+      }
       if (draggingItem && dragStart) {
         draggingItem.x = dragStart.ix + (e.clientX - dragStart.x) / boardZoom;
         draggingItem.y = dragStart.iy + (e.clientY - dragStart.y) / boardZoom;
@@ -1190,15 +1251,52 @@
         applyBoardTransform();
       }
     });
-    window.addEventListener('pointerup', () => { if (draggingItem || panningBoard) saveBoard(); draggingItem = null; panningBoard = false; });
+    const endBoardPointer = (e) => {
+      activePointers.delete(e.pointerId);
+      if (draggingItem || panningBoard) saveBoard();
+      draggingItem = null; panningBoard = false;
+    };
+    window.addEventListener('pointerup', endBoardPointer);
+    window.addEventListener('pointercancel', endBoardPointer);
 
-    minimapEl.addEventListener('pointerdown', (e) => {
+    boardViewport.addEventListener('wheel', (e) => {
+      if (e.target.closest('#wrMinimap')) return;
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      zoomBoardAt(boardZoom * factor, e.clientX, e.clientY);
+      saveBoard();
+    }, { passive: false });
+
+    // Lower-right minimap tap & drag viewport panning
+    let minimapDragging = false;
+    const panToMinimapPoint = (clientX, clientY) => {
       const r = minimapCanvas.getBoundingClientRect();
-      const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), ny = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+      if (!r.width || !r.height) return;
+      const nx = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+      const ny = Math.max(0, Math.min(1, (clientY - r.top) / r.height));
       panX = (boardViewport.clientWidth || window.innerWidth) / 2 - nx * WORLD_W * boardZoom;
       panY = (boardViewport.clientHeight || 300) / 2 - ny * WORLD_H * boardZoom;
-      applyBoardTransform(); saveBoard();
+      applyBoardTransform();
+    };
+    minimapEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      minimapDragging = true;
+      minimapEl.setPointerCapture(e.pointerId);
+      panToMinimapPoint(e.clientX, e.clientY);
     });
+    minimapEl.addEventListener('pointermove', (e) => {
+      if (!minimapDragging) return;
+      e.stopPropagation();
+      panToMinimapPoint(e.clientX, e.clientY);
+    });
+    const endMinimapDrag = (e) => {
+      if (!minimapDragging) return;
+      minimapDragging = false;
+      if (minimapEl.hasPointerCapture(e.pointerId)) minimapEl.releasePointerCapture(e.pointerId);
+      saveBoard();
+    };
+    minimapEl.addEventListener('pointerup', endMinimapDrag);
+    minimapEl.addEventListener('pointercancel', endMinimapDrag);
 
     document.getElementById('addNoteBtn').addEventListener('click', () => { const t = prompt('Note title:', 'Intel Note'); if (t !== null) { const s = prompt('Details:', ''); createBoardItem({ type: 'note', title: t || 'Note', summary: s || '' }); } });
     document.getElementById('addFolderBtn').addEventListener('click', () => { const n = prompt('Folder name:', 'New Folder'); if (n !== null) createBoardItem({ type: 'folder', title: n || 'Folder' }); });
@@ -1557,7 +1655,7 @@
           setup: {
             model: "models/gemini-live-1",
             generationConfig: { responseModalities: ["AUDIO"] },
-            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. If the user asks to open an STL file in the 3D Mesh tab, call open_mesh_stl. If asked what is on the user's calendar or to find a calendar event, call search_calendar_events. When the user casually implies you should go away/hide/head home, call control_avatar with position="home". When asked to come back out, call control_avatar with position="right".` }] },
+            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. If the user asks to open an STL file in the 3D Mesh tab, call open_mesh_stl. If asked to search for documents/pictures and pin them onto a specific War Room tab, call pin_to_board_tab. If asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot (use an article/screenshot preview URL if available, otherwise leave imageUrl empty and provide url + dateRange). If asked what is on the user's calendar or to find a calendar event, call search_calendar_events. When the user casually implies you should go away/hide/head home, call control_avatar with position="home". When asked to come back out, call control_avatar with position="right".` }] },
             tools: [{ googleSearch: {} }, { functionDeclarations: [
               { name: "open_mesh_stl", description: "Switch to the 3D Mesh tab and open the STL file picker so the user can load an STL model.", parameters: { type: "OBJECT", properties: {} } },
               { name: "fly_to_place", parameters: { type: "OBJECT", properties: { name: { type: "STRING" }, lat: { type: "NUMBER" }, lng: { type: "NUMBER" }, summary: { type: "STRING" } }, required: ["name", "lat", "lng"] } },
@@ -1566,7 +1664,9 @@
               { name: "set_language", parameters: { type: "OBJECT", properties: { language: { type: "STRING" } }, required: ["language"] } },
               { name: "search_calendar_events", parameters: { type: "OBJECT", properties: { query: { type: "STRING" }, timeMin: { type: "STRING" }, timeMax: { type: "STRING" }, maxResults: { type: "NUMBER" } } } },
               { name: "add_calendar_event", parameters: { type: "OBJECT", properties: { summary: { type: "STRING" }, startIso: { type: "STRING" } }, required: ["summary", "startIso"] } },
-              { name: "add_dashboard_card", parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, summary: { type: "STRING" }, url: { type: "STRING" } }, required: ["title", "summary"] } }
+              { name: "add_dashboard_card", parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, summary: { type: "STRING" }, url: { type: "STRING" } }, required: ["title", "summary"] } },
+              { name: "pin_to_board_tab", description: "Find or create a named War Room board tab and pin a document/image/note card onto it.", parameters: { type: "OBJECT", properties: { tabName: { type: "STRING" }, title: { type: "STRING" }, summary: { type: "STRING" }, url: { type: "STRING" }, imageUrl: { type: "STRING" } }, required: ["tabName", "title"] } },
+              { name: "pin_article_screenshot", description: "Pin an article front-page screenshot preview with date range and clickable link overlay onto a War Room board tab.", parameters: { type: "OBJECT", properties: { tabName: { type: "STRING" }, title: { type: "STRING" }, dateRange: { type: "STRING" }, url: { type: "STRING" }, imageUrl: { type: "STRING" }, summary: { type: "STRING" } }, required: ["title", "url"] } }
             ]}]
           }
         }));
@@ -1595,6 +1695,13 @@
             else if (fc.name === 'search_calendar_events') { const r = await searchGoogleCalendarEvents(a); responses.push({ id: fc.id, name: fc.name, response: { result: r } }); }
             else if (fc.name === 'add_calendar_event') { const r = await addGoogleCalendarEvent(a); responses.push({ id: fc.id, name: fc.name, response: { result: r.ok ? 'Added' : r.error } }); }
             else if (fc.name === 'add_dashboard_card') { createBoardItem({ type: 'intel', title: a.title, summary: a.summary, url: a.url || '' }); setDashboardOpen(true); responses.push({ id: fc.id, name: fc.name, response: { result: 'Pinned' } }); }
+            else if (fc.name === 'pin_to_board_tab') { createBoardItem({ type: a.imageUrl ? 'image' : 'intel', title: a.title, summary: a.summary || '', url: a.url || '', img: a.imageUrl || '' }, a.tabName); setDashboardOpen(true); responses.push({ id: fc.id, name: fc.name, response: { result: `Pinned to tab "${a.tabName}"` } }); }
+            else if (fc.name === 'pin_article_screenshot') {
+              const shotUrl = a.imageUrl || (a.url ? `https://image.thum.io/get/width/800/crop/600/${a.url}` : '');
+              createBoardItem({ type: 'article', title: a.title, dateRange: a.dateRange || '', summary: a.summary || '', url: a.url || '', img: shotUrl }, a.tabName || null);
+              setDashboardOpen(true);
+              responses.push({ id: fc.id, name: fc.name, response: { result: `Pinned article screenshot "${a.title}"` } });
+            }
           }
           if (responses.length && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
         }
