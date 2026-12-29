@@ -1179,9 +1179,10 @@
     function renderBoard() {
       nodesLayer.innerHTML = boardState.items.filter(i => !i.folderId).map(item => {
         const linkBtn = item.url ? `<a class="wr-node-link-overlay" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" onpointerdown="event.stopPropagation()">Open &nearr;</a>` : '';
+        const fallbackShot = item.url ? `https://image.thum.io/get/width/800/crop/600/${encodeURI(item.url)}` : '';
         const mediaBlock = item.img
-          ? `<div class="wr-node-img-wrap"><img src="${escapeHtml(item.img)}" alt="${escapeHtml(item.title)}" />${linkBtn}</div>`
-          : (item.url ? `<a class="text-[10px] text-cyan-300 underline mt-1 truncate" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" onpointerdown="event.stopPropagation()">${escapeHtml(item.url)}</a>` : '');
+          ? `<div class="wr-node-img-wrap"><img src="${escapeHtml(item.img)}" alt="${escapeHtml(item.title)}" onerror="if('${fallbackShot}' && this.src!=='${fallbackShot}'){this.src='${fallbackShot}';}else{this.style.display='none';}" />${linkBtn}</div>`
+          : (item.url ? `<div class="wr-node-img-wrap"><img src="${fallbackShot}" alt="${escapeHtml(item.title)}" />${linkBtn}</div>` : '');
         const dateTag = item.dateRange ? `<div class="text-[9px] text-amber-300 font-mono mt-0.5">${escapeHtml(item.dateRange)}</div>` : '';
         return `
           <div class="wr-node" data-id="${item.id}" style="left:${item.x}px;top:${item.y}px;width:${item.w}px;height:${item.h}px;">
@@ -1655,7 +1656,7 @@
           setup: {
             model: "models/gemini-live-1",
             generationConfig: { responseModalities: ["AUDIO"] },
-            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. If the user asks to open an STL file in the 3D Mesh tab, call open_mesh_stl. If asked to search for documents/pictures and pin them onto a specific War Room tab, call pin_to_board_tab. If asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot (use an article/screenshot preview URL if available, otherwise leave imageUrl empty and provide url + dateRange). If asked what is on the user's calendar or to find a calendar event, call search_calendar_events. When the user casually implies you should go away/hide/head home, call control_avatar with position="home". When asked to come back out, call control_avatar with position="right".` }] },
+            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. If the user asks to open an STL file in the 3D Mesh tab, call open_mesh_stl. When the user asks for a picture or image on a board tab, ALWAYS call pin_to_board_tab and populate imageUrl with a direct image URL (ending in .jpg/.png/.webp) if found, or put the best webpage URL in url so the app renders a live image preview card. If asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot (use an article/screenshot preview URL if available, otherwise leave imageUrl empty and provide url + dateRange). If asked what is on the user's calendar or to find a calendar event, call search_calendar_events. When the user casually implies you should go away/hide/head home, call control_avatar with position="home". When asked to come back out, call control_avatar with position="right".` }] },
             tools: [{ googleSearch: {} }, { functionDeclarations: [
               { name: "open_mesh_stl", description: "Switch to the 3D Mesh tab and open the STL file picker so the user can load an STL model.", parameters: { type: "OBJECT", properties: {} } },
               { name: "fly_to_place", parameters: { type: "OBJECT", properties: { name: { type: "STRING" }, lat: { type: "NUMBER" }, lng: { type: "NUMBER" }, summary: { type: "STRING" } }, required: ["name", "lat", "lng"] } },
@@ -1695,7 +1696,22 @@
             else if (fc.name === 'search_calendar_events') { const r = await searchGoogleCalendarEvents(a); responses.push({ id: fc.id, name: fc.name, response: { result: r } }); }
             else if (fc.name === 'add_calendar_event') { const r = await addGoogleCalendarEvent(a); responses.push({ id: fc.id, name: fc.name, response: { result: r.ok ? 'Added' : r.error } }); }
             else if (fc.name === 'add_dashboard_card') { createBoardItem({ type: 'intel', title: a.title, summary: a.summary, url: a.url || '' }); setDashboardOpen(true); responses.push({ id: fc.id, name: fc.name, response: { result: 'Pinned' } }); }
-            else if (fc.name === 'pin_to_board_tab') { createBoardItem({ type: a.imageUrl ? 'image' : 'intel', title: a.title, summary: a.summary || '', url: a.url || '', img: a.imageUrl || '' }, a.tabName); setDashboardOpen(true); responses.push({ id: fc.id, name: fc.name, response: { result: `Pinned to tab "${a.tabName}"` } }); }
+            else if (fc.name === 'pin_to_board_tab') {
+              const isDirectImg = (u) => /\.(png|jpe?g|gif|webp|avif|svg)(\?.*)?$/i.test(u || '');
+              const resolvedImg = a.imageUrl && isDirectImg(a.imageUrl)
+                ? a.imageUrl
+                : (a.imageUrl || (a.url ? `https://image.thum.io/get/width/800/crop/600/${a.url}` : ''));
+
+              createBoardItem({
+                type: resolvedImg ? 'image' : 'intel',
+                title: a.title,
+                summary: a.summary || '',
+                url: a.url || '',
+                img: resolvedImg
+              }, a.tabName);
+              setDashboardOpen(true);
+              responses.push({ id: fc.id, name: fc.name, response: { result: `Pinned image card to tab "${a.tabName}"` } });
+            }
             else if (fc.name === 'pin_article_screenshot') {
               const shotUrl = a.imageUrl || (a.url ? `https://image.thum.io/get/width/800/crop/600/${a.url}` : '');
               createBoardItem({ type: 'article', title: a.title, dateRange: a.dateRange || '', summary: a.summary || '', url: a.url || '', img: shotUrl }, a.tabName || null);
