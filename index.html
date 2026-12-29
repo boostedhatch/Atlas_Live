@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#090808" />
   <link rel="manifest" href="manifest.json" />
-  <title>Atlas Live v37 — War Room Command Center</title>
+  <title>Atlas Live v38 — War Room Command Center</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cesium.com/downloads/cesiumjs/releases/1.148.1/Build/Cesium/Cesium.js"></script>
   <link href="https://cesium.com/downloads/cesiumjs/releases/1.148.1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
@@ -144,11 +144,6 @@
       color: #fff7ed;
       box-shadow: 0 0 10px rgba(234, 88, 12, 0.25);
     }
-    .wr-board-tab-close {
-      font-size: 12px; line-height: 1; color: #a8a29e;
-      padding: 0 2px; border-radius: 3px;
-    }
-    .wr-board-tab-close:hover { color: #fecaca; background: rgba(220, 38, 38, 0.35); }
     .wr-board-add-btn {
       display: inline-flex; align-items: center; justify-content: center;
       width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
@@ -171,7 +166,6 @@
     #wrLinksSvg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
     #wrInkCanvas { position: absolute; inset: 0; width: 2200px; height: 1500px; z-index: 15; pointer-events: none; touch-action: none; }
     #wrInkCanvas.active-ink { pointer-events: auto; cursor: crosshair; }
-    #wrBoardViewport.drop-hover { outline: 2px dashed rgba(249,115,22,0.85); outline-offset: -8px; }
 
     /* War Room Canvas Minimap (Bottom-Right) */
     #wrMinimap {
@@ -206,7 +200,7 @@
       box-shadow: 0 0 10px rgba(234,88,12,0.35);
     }
 
-    /* Free-Form Node Cards, Folders & Table Cards */
+    /* Free-Form Node Cards, Header Titles, Folders & Image Framing */
     .wr-node {
       position: absolute; z-index: 5; min-width: 160px; min-height: 82px;
       background: linear-gradient(145deg, rgba(26,15,10,0.95) 0%, rgba(13,10,10,0.97) 100%);
@@ -214,34 +208,31 @@
       box-shadow: 0 6px 20px rgba(0,0,0,0.55), inset 0 0 18px rgba(194,65,12,0.08);
       border-radius: 10px; padding: 10px; color: #f5f5f4;
       user-select: none; touch-action: none; transition: border-color 0.15s ease, box-shadow 0.15s ease;
-      display: flex; flex-direction: column; overflow: hidden;
+      display: flex; flex-direction: column; overflow: visible;
     }
     .wr-node:hover { border-color: rgba(251,146,60,0.8); }
     .wr-node.selected-node {
       border-color: #fb923c !important;
       box-shadow: 0 0 0 2px rgba(249,115,22,0.65), 0 0 24px rgba(234,88,12,0.45) !important;
     }
-    .wr-node.folder-drop-target {
-      border-color: #22d3ee !important;
-      box-shadow: 0 0 0 2px rgba(34,211,238,0.8), 0 0 24px rgba(34,211,238,0.5) !important;
-      transform: scale(1.03);
-    }
-    .wr-node.wr-text-node {
-      background: transparent; border: 1px dashed transparent;
-      box-shadow: none; padding: 4px 6px; min-width: 60px; min-height: 28px;
-    }
-    .wr-node.wr-text-node:hover, .wr-node.wr-text-node.selected-node {
-      border-color: rgba(251,146,60,0.65); background: rgba(14,10,9,0.55); box-shadow: none;
-    }
-    .wr-node.wr-folder {
-      background: linear-gradient(145deg, rgba(44,24,10,0.95) 0%, rgba(18,12,8,0.97) 100%);
-      border: 1.5px solid rgba(245,158,11,0.7);
+    .wr-node-header-title {
+      position: absolute; left: 0; right: 0; bottom: calc(100% + 5px);
+      text-align: center; font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em;
+      text-transform: uppercase; color: #fed7aa;
+      background: rgba(14, 10, 9, 0.92); border: 1px solid rgba(249, 115, 22, 0.65);
+      border-radius: 5px; padding: 2px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,0.6);
     }
     .wr-node-img-wrap {
       position: relative; width: 100%; flex: 1; margin-top: 6px; border-radius: 6px; overflow: hidden;
-      border: 1px solid rgba(234,88,12,0.35); background: #090809;
+      border: 1px solid rgba(234,88,12,0.35); background: #090809; min-height: 70px;
     }
-    .wr-node-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+    .wr-node-img-wrap img {
+      width: 100%; height: 100%;
+      object-fit: var(--img-fit, cover);
+      object-position: var(--img-x, 50%) var(--img-y, 15%);
+      display: block; pointer-events: none;
+    }
     .wr-node-link-overlay {
       position: absolute; top: 6px; right: 6px;
       font-size: 9.5px; font-weight: 700; color: #ecfeff;
@@ -250,20 +241,6 @@
       backdrop-filter: blur(4px);
     }
     .wr-node-link-overlay:hover { background: rgba(6, 78, 59, 0.95); }
-    .wr-table-wrap { flex: 1; overflow: auto; margin-top: 6px; border: 1px solid rgba(234,88,12,0.28); border-radius: 6px; }
-    .wr-table { width: 100%; border-collapse: collapse; font-size: 10px; text-align: left; }
-    .wr-table th {
-      position: sticky; top: 0; background: rgba(67, 20, 7, 0.96); color: #fdba74;
-      padding: 4px 6px; border-bottom: 1px solid rgba(234,88,12,0.5);
-      cursor: pointer; white-space: nowrap; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
-    }
-    .wr-table td { padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,0.06); color: #e7e5e4; white-space: nowrap; }
-    .wr-resize-handle {
-      display: none; position: absolute; right: 2px; bottom: 2px; width: 20px; height: 20px;
-      cursor: nwse-resize; z-index: 10; border-right: 3px solid #fb923c; border-bottom: 3px solid #fb923c;
-      border-radius: 0 0 6px 0;
-    }
-    .wr-node.resizing-mode .wr-resize-handle { display: block; }
     .dash-card {
       background: linear-gradient(145deg, rgba(26,15,10,0.94) 0%, rgba(13,10,10,0.96) 100%);
       border: 1px solid rgba(234,88,12,0.38); border-radius: 10px; padding: 11px 12px;
@@ -278,13 +255,14 @@
       background: rgba(14,10,9,0.97); border: 1px solid rgba(249,115,22,0.75);
       box-shadow: 0 12px 30px rgba(0,0,0,0.75), 0 0 16px rgba(234,88,12,0.22);
       border-radius: 10px; padding: 6px; display: flex; flex-wrap: wrap; gap: 4px;
-      backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px); max-width: 92vw;
     }
     .wr-popup button {
-      font-size: 11px; font-weight: 600; padding: 6px 10px; border-radius: 6px;
+      font-size: 11px; font-weight: 600; padding: 5px 9px; border-radius: 6px;
       color: #ffedd5; background: rgba(154,52,18,0.28); border: 1px solid rgba(234,88,12,0.38);
       cursor: pointer; white-space: nowrap;
     }
+    .wr-popup button.active-opt { background: rgba(234,88,12,0.65); border-color: #fb923c; color: #fff; }
     .wr-popup button.danger { color: #fecaca; background: rgba(153,27,27,0.35); border-color: rgba(220,38,38,0.5); }
 
     /* Embedded Repeater Leaflet Map */
@@ -427,7 +405,7 @@
     <div class="bg-[#0e0a09]/88 backdrop-blur-md border border-orange-900/60 px-3 py-1.5 rounded-xl pointer-events-auto">
       <div class="text-xs font-bold tracking-wider uppercase flex items-center gap-1.5 text-orange-50">
         <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-        Atlas v37
+        Atlas v38
       </div>
       <div id="status" class="text-[10px] text-stone-400">Tap Key to connect</div>
     </div>
@@ -474,7 +452,7 @@
     <!-- TAB: FREE-FORM BOARD CANVAS -->
     <div id="tab-board" class="flex-1 flex flex-col min-h-0 overflow-hidden relative">
       <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 border-b border-orange-950/80 bg-[#0d0908]/90 shrink-0">
-        <div class="text-[10px] text-stone-400 w-full">Drag blank space to roam · Pinch or scroll to zoom · Bottom-right minimap to jump · Top-left tools: <b>Draw / Text / Erase</b> · Long-press blank space for <b>Paste / Folder</b></div>
+        <div class="text-[10px] text-stone-400 w-full">Drag blank space to roam · Pinch or scroll to zoom · Tap any card for <b>Frame / Crop / Header Title / Delete</b> · Bottom-right minimap to jump</div>
         <div class="flex items-center gap-1.5 flex-wrap w-full">
           <button id="addNoteBtn" class="text-[10px] text-orange-100 bg-orange-900/40 hover:bg-orange-800/60 px-2.5 py-1 rounded border border-orange-700/60">+ Note</button>
           <button id="addFolderBtn" class="text-[10px] text-amber-200 bg-amber-900/35 hover:bg-amber-800/55 px-2.5 py-1 rounded border border-amber-600/60">+ Folder</button>
@@ -663,17 +641,6 @@
   <div id="wrCanvasPopup" class="wr-popup hidden"></div>
   <div id="wrTabPopup" class="wr-popup hidden"></div>
 
-  <!-- Folder Contents Modal -->
-  <div id="folderModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
-    <div class="bg-[#110d0b] border border-amber-600/70 rounded-2xl p-4 w-full max-w-lg shadow-2xl space-y-3 max-h-[80vh] flex flex-col">
-      <div class="flex items-center justify-between">
-        <div id="folderModalTitle" class="text-sm font-bold text-amber-200 uppercase tracking-wider">Folder</div>
-        <button id="closeFolderModalBtn" class="text-stone-400 hover:text-white text-xl leading-none">&times;</button>
-      </div>
-      <div id="folderModalItems" class="space-y-2 overflow-y-auto flex-1 pr-1"></div>
-    </div>
-  </div>
-
   <!-- Info Card on 3D Globe -->
   <div id="infoCard" class="fixed bottom-24 left-3 right-3 max-w-md mx-auto bg-[#0e0a09]/92 backdrop-blur-xl border border-orange-800/70 rounded-2xl p-3.5 shadow-2xl transition-all duration-300 opacity-0 translate-y-4 pointer-events-none z-20">
     <div class="flex items-start justify-between gap-2">
@@ -805,7 +772,7 @@
       } catch (_) {}
     })();
 
-    // 2. US HAM RADIO REPEATERS (COMMS — Offline US State Borders + Local SC Repeaters + Leader-Line Callout + Live GPS)
+    // 2. US HAM RADIO REPEATERS (COMMS)
     const BUILTIN_REPEATERS = [
       { callsign: 'W4ANK', frequency: 147.270, offset: +0.6, tone: '123.0', mode: 'FM / Dorchester EOC', city: 'Summerville, SC', lat: 33.0185, lng: -80.1756 },
       { callsign: 'KT4YW', frequency: 146.835, offset: -0.6, tone: 'None', mode: 'FM (I-26)', city: 'Summerville, SC', lat: 33.0389, lng: -80.1544 },
@@ -1020,7 +987,7 @@
     document.getElementById('repeaterSearchInput')?.addEventListener('input', (e) => renderRepeaterTab(e.target.value));
     document.getElementById('reloadRepeatersBtn')?.addEventListener('click', () => ensureRepeatersLoaded(true));
 
-    // 3. TICKER ENGINE (with error logging & clean fallback handling)
+    // 3. TICKER ENGINE
     const TICKER_PREFS_KEY = 'atlas_ticker_prefs_v2';
     function getTickerPrefs() {
       try { return Object.assign({ enabled: true, showNews: true, showSports: true, showStocks: true }, JSON.parse(localStorage.getItem(TICKER_PREFS_KEY) || '{}')); }
@@ -1087,7 +1054,7 @@
     }
     saveTickerPrefs(getTickerPrefs()); refreshTickerData(); setInterval(refreshTickerData, 90000);
 
-    // 4. WAR ROOM MULTI-BOARD + PINCH/WHEEL ZOOM + MINIMAP DRAG PAN + IMAGE/LINK CARDS
+    // 4. WAR ROOM MULTI-BOARD + FRAMING + HEADER TITLES + MANUAL LINKING + MOVE/PLACEMENT
     const BOARDS_INDEX_KEY = 'atlas_wr_boards_index_v1', ACTIVE_BOARD_KEY = 'atlas_wr_active_board_v1', WORLD_W = 2200, WORLD_H = 1500;
     let boardList = (() => { try { const l = JSON.parse(localStorage.getItem(BOARDS_INDEX_KEY) || 'null'); return Array.isArray(l) && l.length ? l : [{ id: 'tab_1', name: 'New Tab' }]; } catch (_) { return [{ id: 'tab_1', name: 'New Tab' }]; } })();
     let activeBoardId = localStorage.getItem(ACTIVE_BOARD_KEY) || boardList[0].id;
@@ -1145,6 +1112,39 @@
         return `<line x1="${a.x + (a.w||220)/2}" y1="${a.y + (a.h||120)/2}" x2="${b.x + (b.w||220)/2}" y2="${b.y + (b.h||120)/2}" stroke="#fb923c" stroke-width="2.5" />`;
       }).join('');
     }
+    function findBoardItem(idOrTitle) {
+      if (!idOrTitle) return null;
+      const q = String(idOrTitle).trim().toLowerCase();
+      return boardState.items.find(i => i.id === idOrTitle)
+        || boardState.items.find(i => (i.title || '').trim().toLowerCase() === q)
+        || boardState.items.find(i => (i.headerTitle || '').trim().toLowerCase() === q)
+        || boardState.items.find(i => (i.title || '').toLowerCase().includes(q));
+    }
+    function computePlacementCoords(placement, anchorRef, itemW = 240, itemH = 170) {
+      const p = String(placement || '').toLowerCase().replace(/\s+/g, '-');
+      const anchor = anchorRef ? findBoardItem(anchorRef) : null;
+      if (anchor) {
+        const ax = anchor.x, ay = anchor.y, aw = anchor.w || 235, ah = anchor.h || 140, gap = 50;
+        if (p === 'top' || p === 'above') return { x: ax + (aw - itemW) / 2, y: ay - itemH - gap };
+        if (p === 'bottom' || p === 'below') return { x: ax + (aw - itemW) / 2, y: ay + ah + gap };
+        if (p === 'left') return { x: ax - itemW - gap, y: ay + (ah - itemH) / 2 };
+        if (p === 'right') return { x: ax + aw + gap, y: ay + (ah - itemH) / 2 };
+        if (p === 'top-left' || p === 'upper-left') return { x: ax - itemW - gap, y: ay - itemH - gap };
+        if (p === 'top-right' || p === 'upper-right') return { x: ax + aw + gap, y: ay - itemH - gap };
+        if (p === 'bottom-left' || p === 'lower-left') return { x: ax - itemW - gap, y: ay + ah + gap };
+        if (p === 'bottom-right' || p === 'lower-right') return { x: ax + aw + gap, y: ay + ah + gap };
+      }
+      if (p === 'center') return { x: Math.round((WORLD_W - itemW) / 2), y: Math.round((WORLD_H - itemH) / 2) };
+      if (p === 'top-left' || p === 'upper-left') return { x: 100, y: 80 };
+      if (p === 'top-right' || p === 'upper-right') return { x: WORLD_W - itemW - 100, y: 80 };
+      if (p === 'bottom-left' || p === 'lower-left') return { x: 100, y: WORLD_H - itemH - 100 };
+      if (p === 'bottom-right' || p === 'lower-right') return { x: WORLD_W - itemW - 100, y: WORLD_H - itemH - 100 };
+      if (p === 'top') return { x: Math.round((WORLD_W - itemW) / 2), y: 80 };
+      if (p === 'bottom') return { x: Math.round((WORLD_W - itemW) / 2), y: WORLD_H - itemH - 100 };
+      if (p === 'left') return { x: 100, y: Math.round((WORLD_H - itemH) / 2) };
+      if (p === 'right') return { x: WORLD_W - itemW - 100, y: Math.round((WORLD_H - itemH) / 2) };
+      return null;
+    }
     function ensureBoardTabByName(tabName) {
       if (!tabName) return activeBoardId;
       const norm = String(tabName).trim().toLowerCase();
@@ -1161,31 +1161,125 @@
     }
     function createBoardItem(opts, targetTabName = null) {
       if (targetTabName) ensureBoardTabByName(targetTabName);
+      const w = opts.w || (opts.img ? 260 : 235);
+      const h = opts.h || (opts.img ? 210 : 140);
+      const placed = (opts.x == null && opts.y == null && (opts.placement || opts.anchorTitle))
+        ? computePlacementCoords(opts.placement, opts.anchorTitle, w, h)
+        : null;
       const item = {
         id: 'n_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
         type: opts.type || 'note',
         title: opts.title || 'Note',
+        headerTitle: opts.headerTitle || '',
         summary: opts.summary || '',
         url: opts.url || '',
         img: opts.img || '',
+        imgPosX: opts.imgPosX ?? 50,
+        imgPosY: opts.imgPosY ?? 15,
+        imgFit: opts.imgFit || 'cover',
         dateRange: opts.dateRange || '',
-        x: opts.x ?? 80 + (boardState.items.length % 5) * 32,
-        y: opts.y ?? 60 + (boardState.items.length % 5) * 26,
-        w: opts.w || (opts.img ? 260 : 235),
-        h: opts.h || (opts.img ? 210 : 140)
+        x: placed ? placed.x : (opts.x ?? 80 + (boardState.items.length % 5) * 32),
+        y: placed ? placed.y : (opts.y ?? 60 + (boardState.items.length % 5) * 26),
+        w, h
       };
       boardState.items.push(item); saveBoard(); renderBoard(); return item;
     }
+    function adjustBoardImage(idOrTitle, { focusY, focusX, fit }) {
+      const item = findBoardItem(idOrTitle);
+      if (!item) return { error: `No card matching "${idOrTitle}" found on active board.` };
+      if (focusY !== undefined && focusY !== null) {
+        const s = String(focusY).toLowerCase();
+        item.imgPosY = s === 'top' ? 0 : s === 'center' ? 50 : s === 'bottom' ? 100 : Math.max(0, Math.min(100, Number(focusY)));
+      }
+      if (focusX !== undefined && focusX !== null) {
+        const s = String(focusX).toLowerCase();
+        item.imgPosX = s === 'left' ? 0 : s === 'center' ? 50 : s === 'right' ? 100 : Math.max(0, Math.min(100, Number(focusX)));
+      }
+      if (fit === 'cover' || fit === 'contain') item.imgFit = fit;
+      saveBoard(); renderBoard();
+      return { ok: true, id: item.id, title: item.title, imgPosX: item.imgPosX, imgPosY: item.imgPosY, imgFit: item.imgFit };
+    }
+    function setNodeHeaderTitle(idOrTitle, headerTitle) {
+      const item = findBoardItem(idOrTitle);
+      if (!item) return { error: `No card matching "${idOrTitle}" found on active board.` };
+      item.headerTitle = String(headerTitle || '').trim();
+      saveBoard(); renderBoard();
+      return { ok: true, id: item.id, title: item.title, headerTitle: item.headerTitle };
+    }
+    function linkBoardItems(fromRef, toRef, unlink = false) {
+      const a = findBoardItem(fromRef), b = findBoardItem(toRef);
+      if (!a || !b) return { error: `Could not find both nodes on active board ("${fromRef}" / "${toRef}").` };
+      if (a.id === b.id) return { error: 'Cannot link a node to itself.' };
+      if (unlink) {
+        boardState.links = boardState.links.filter(l => !((l.from === a.id && l.to === b.id) || (l.from === b.id && l.to === a.id)));
+      } else if (!boardState.links.some(l => (l.from === a.id && l.to === b.id) || (l.from === b.id && l.to === a.id))) {
+        boardState.links.push({ from: a.id, to: b.id });
+      }
+      saveBoard(); renderLinks();
+      return { ok: true, from: a.title, to: b.title, action: unlink ? 'unlinked' : 'linked' };
+    }
+    function moveBoardNode(idOrTitle, { x, y, placement, anchorTitle }) {
+      const item = findBoardItem(idOrTitle);
+      if (!item) return { error: `No card matching "${idOrTitle}" found on active board.` };
+      if (typeof x === 'number' && typeof y === 'number') {
+        item.x = Math.max(0, Math.min(WORLD_W - (item.w || 200), x));
+        item.y = Math.max(0, Math.min(WORLD_H - (item.h || 120), y));
+      } else {
+        const coords = computePlacementCoords(placement || 'center', anchorTitle, item.w || 235, item.h || 140);
+        if (!coords) return { error: 'Provide x/y coordinates or a placement region (e.g. top-right, left of center).' };
+        item.x = Math.max(0, Math.min(WORLD_W - (item.w || 200), coords.x));
+        item.y = Math.max(0, Math.min(WORLD_H - (item.h || 120), coords.y));
+      }
+      saveBoard(); renderBoard();
+      return { ok: true, id: item.id, title: item.title, x: Math.round(item.x), y: Math.round(item.y) };
+    }
+    function getBoardStateSummary() {
+      const activeTab = boardList.find(b => b.id === activeBoardId)?.name || 'New Tab';
+      return {
+        activeTab,
+        allTabs: boardList.map(b => b.name),
+        items: boardState.items.map(i => ({ id: i.id, title: i.title, headerTitle: i.headerTitle || '', type: i.type, x: Math.round(i.x), y: Math.round(i.y) })),
+        links: boardState.links.map(l => ({ from: boardState.items.find(i => i.id === l.from)?.title || l.from, to: boardState.items.find(i => i.id === l.to)?.title || l.to }))
+      };
+    }
+
+    function openNodePopup(item, clientX, clientY) {
+      nodePopup.innerHTML = '';
+      const addBtn = (label, onClick, cls = '') => {
+        const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls;
+        b.onclick = (e) => { e.stopPropagation(); onClick(); };
+        nodePopup.appendChild(b);
+      };
+      if (item.img || item.url) {
+        addBtn('Top', () => { adjustBoardImage(item.id, { focusY: 0, fit: 'cover' }); openNodePopup(item, clientX, clientY); }, (item.imgFit === 'cover' && item.imgPosY <= 5) ? 'active-opt' : '');
+        addBtn('Center', () => { adjustBoardImage(item.id, { focusY: 50, fit: 'cover' }); openNodePopup(item, clientX, clientY); }, (item.imgFit === 'cover' && item.imgPosY >= 40 && item.imgPosY <= 60) ? 'active-opt' : '');
+        addBtn('Fit', () => { adjustBoardImage(item.id, { fit: 'contain' }); openNodePopup(item, clientX, clientY); }, item.imgFit === 'contain' ? 'active-opt' : '');
+        addBtn('Up', () => { adjustBoardImage(item.id, { focusY: Math.max(0, (item.imgPosY ?? 15) - 10), fit: 'cover' }); openNodePopup(item, clientX, clientY); });
+        addBtn('Down', () => { adjustBoardImage(item.id, { focusY: Math.min(100, (item.imgPosY ?? 15) + 10), fit: 'cover' }); openNodePopup(item, clientX, clientY); });
+      }
+      addBtn('Header', () => { const t = prompt('Header title above card (blank to clear):', item.headerTitle || ''); if (t !== null) { setNodeHeaderTitle(item.id, t); hidePopups(); } });
+      addBtn('Delete', () => { boardState.items = boardState.items.filter(i => i.id !== item.id); boardState.links = boardState.links.filter(l => l.from !== item.id && l.to !== item.id); saveBoard(); renderBoard(); hidePopups(); }, 'danger');
+      nodePopup.style.left = Math.min(window.innerWidth - 260, Math.max(8, clientX - 80)) + 'px';
+      nodePopup.style.top = Math.min(window.innerHeight - 90, Math.max(60, clientY + 12)) + 'px';
+      nodePopup.classList.remove('hidden');
+    }
+
     function renderBoard() {
       nodesLayer.innerHTML = boardState.items.filter(i => !i.folderId).map(item => {
+        const fit = item.imgFit || 'cover';
+        const posX = item.imgPosX ?? 50;
+        const posY = item.imgPosY ?? 15;
+        const headerHtml = item.headerTitle ? `<div class="wr-node-header-title">${escapeHtml(item.headerTitle)}</div>` : '';
         const linkBtn = item.url ? `<a class="wr-node-link-overlay" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" onpointerdown="event.stopPropagation()">Open &nearr;</a>` : '';
         const fallbackShot = item.url ? `https://image.thum.io/get/width/800/crop/600/${encodeURI(item.url)}` : '';
+        const imgStyle = `--img-fit:${fit};--img-x:${posX}%;--img-y:${posY}%;`;
         const mediaBlock = item.img
-          ? `<div class="wr-node-img-wrap"><img src="${escapeHtml(item.img)}" alt="${escapeHtml(item.title)}" onerror="if('${fallbackShot}' && this.src!=='${fallbackShot}'){this.src='${fallbackShot}';}else{this.style.display='none';}" />${linkBtn}</div>`
-          : (item.url ? `<div class="wr-node-img-wrap"><img src="${fallbackShot}" alt="${escapeHtml(item.title)}" />${linkBtn}</div>` : '');
+          ? `<div class="wr-node-img-wrap"><img style="${imgStyle}" src="${escapeHtml(item.img)}" alt="${escapeHtml(item.title)}" onerror="if('${fallbackShot}' && this.src!=='${fallbackShot}'){this.src='${fallbackShot}';}else{this.style.display='none';}" />${linkBtn}</div>`
+          : (item.url ? `<div class="wr-node-img-wrap"><img style="${imgStyle}" src="${fallbackShot}" alt="${escapeHtml(item.title)}" />${linkBtn}</div>` : '');
         const dateTag = item.dateRange ? `<div class="text-[9px] text-amber-300 font-mono mt-0.5">${escapeHtml(item.dateRange)}</div>` : '';
         return `
           <div class="wr-node" data-id="${item.id}" style="left:${item.x}px;top:${item.y}px;width:${item.w}px;height:${item.h}px;">
+            ${headerHtml}
             <div class="text-xs font-bold text-orange-50 truncate">${escapeHtml(item.title)}</div>
             ${dateTag}
             ${item.summary ? `<div class="text-[11px] text-stone-300 mt-1 overflow-hidden">${escapeHtml(item.summary)}</div>` : ''}
@@ -1210,14 +1304,15 @@
     }
     renderBoardTabs(); renderBoard();
 
-    // Board pan + drag + multi-touch pinch-to-zoom + wheel zoom
-    let panningBoard = false, panStart = null, draggingItem = null, dragStart = null;
+    // Board pan + drag + multi-touch pinch-to-zoom + wheel zoom + tap popup
+    let panningBoard = false, panStart = null, draggingItem = null, dragStart = null, pointerMoved = false;
     const activePointers = new Map();
     let pinchStartDist = 0, pinchStartZoom = 1;
 
     boardViewport.addEventListener('pointerdown', (e) => {
       if (e.target.closest('#wrMinimap') || e.target.closest('#wrToolStrip')) return;
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      pointerMoved = false;
       if (activePointers.size === 2) {
         panningBoard = false; draggingItem = null;
         const pts = Array.from(activePointers.values());
@@ -1230,12 +1325,14 @@
         draggingItem = boardState.items.find(i => i.id === nEl.dataset.id);
         if (draggingItem) dragStart = { x: e.clientX, y: e.clientY, ix: draggingItem.x, iy: draggingItem.y };
       } else {
+        hidePopups();
         panningBoard = true; panStart = { x: e.clientX, y: e.clientY, px: panX, py: panY };
       }
     });
     window.addEventListener('pointermove', (e) => {
       if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (activePointers.size === 2) {
+        pointerMoved = true;
         const pts = Array.from(activePointers.values());
         const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
         const midX = (pts[0].x + pts[1].x) / 2, midY = (pts[0].y + pts[1].y) / 2;
@@ -1243,10 +1340,12 @@
         return;
       }
       if (draggingItem && dragStart) {
+        if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) > 4) pointerMoved = true;
         draggingItem.x = dragStart.ix + (e.clientX - dragStart.x) / boardZoom;
         draggingItem.y = dragStart.iy + (e.clientY - dragStart.y) / boardZoom;
         renderBoard();
       } else if (panningBoard && panStart) {
+        if (Math.hypot(e.clientX - panStart.x, e.clientY - panStart.y) > 4) pointerMoved = true;
         panX = panStart.px + (e.clientX - panStart.x);
         panY = panStart.py + (e.clientY - panStart.y);
         applyBoardTransform();
@@ -1254,7 +1353,11 @@
     });
     const endBoardPointer = (e) => {
       activePointers.delete(e.pointerId);
-      if (draggingItem || panningBoard) saveBoard();
+      if (draggingItem && !pointerMoved) {
+        openNodePopup(draggingItem, e.clientX, e.clientY);
+      } else if (draggingItem || panningBoard) {
+        saveBoard();
+      }
       draggingItem = null; panningBoard = false;
     };
     window.addEventListener('pointerup', endBoardPointer);
@@ -1263,8 +1366,7 @@
     boardViewport.addEventListener('wheel', (e) => {
       if (e.target.closest('#wrMinimap')) return;
       e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.12 : 0.89;
-      zoomBoardAt(boardZoom * factor, e.clientX, e.clientY);
+      zoomBoardAt(boardZoom * (e.deltaY < 0 ? 1.12 : 0.89), e.clientX, e.clientY);
       saveBoard();
     }, { passive: false });
 
@@ -1279,23 +1381,9 @@
       panY = (boardViewport.clientHeight || 300) / 2 - ny * WORLD_H * boardZoom;
       applyBoardTransform();
     };
-    minimapEl.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      minimapDragging = true;
-      minimapEl.setPointerCapture(e.pointerId);
-      panToMinimapPoint(e.clientX, e.clientY);
-    });
-    minimapEl.addEventListener('pointermove', (e) => {
-      if (!minimapDragging) return;
-      e.stopPropagation();
-      panToMinimapPoint(e.clientX, e.clientY);
-    });
-    const endMinimapDrag = (e) => {
-      if (!minimapDragging) return;
-      minimapDragging = false;
-      if (minimapEl.hasPointerCapture(e.pointerId)) minimapEl.releasePointerCapture(e.pointerId);
-      saveBoard();
-    };
+    minimapEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); minimapDragging = true; minimapEl.setPointerCapture(e.pointerId); panToMinimapPoint(e.clientX, e.clientY); });
+    minimapEl.addEventListener('pointermove', (e) => { if (!minimapDragging) return; e.stopPropagation(); panToMinimapPoint(e.clientX, e.clientY); });
+    const endMinimapDrag = (e) => { if (!minimapDragging) return; minimapDragging = false; if (minimapEl.hasPointerCapture(e.pointerId)) minimapEl.releasePointerCapture(e.pointerId); saveBoard(); };
     minimapEl.addEventListener('pointerup', endMinimapDrag);
     minimapEl.addEventListener('pointercancel', endMinimapDrag);
 
@@ -1303,7 +1391,7 @@
     document.getElementById('addFolderBtn').addEventListener('click', () => { const n = prompt('Folder name:', 'New Folder'); if (n !== null) createBoardItem({ type: 'folder', title: n || 'Folder' }); });
     document.getElementById('dashClearBtn').addEventListener('click', () => { if (confirm('Clear all items on this board?')) { boardState = { items: [], links: [] }; saveBoard(); renderBoard(); } });
 
-    // 5. GOOGLE CALENDAR OAUTH (READ, SEARCH & ADD)
+    // 5. GOOGLE CALENDAR OAUTH
     let gcalAccessToken = null;
     document.getElementById('connectCalBtn').addEventListener('click', () => {
       const clientId = localStorage.getItem('gcal_client_id') || '';
@@ -1333,7 +1421,7 @@
       return { ok: true, events: (data.items || []).map(ev => ({ summary: ev.summary || '(No title)', start: ev.start?.dateTime || ev.start?.date || '' })) };
     }
 
-    // 6. SELF-CONTAINED 3D MESH / FORGE MODULE (STL Loader + Bambu P2S 256^3)
+    // 6. 3D MESH / FORGE MODULE (Bambu Lab P2S 256^3)
     let meshInited = false, meshScene, meshCamera, meshRenderer, meshRoot, meshParts = [];
     let meshLockAxis = null, meshAmsOn = false, meshTransparent = false, meshAnimating = false, meshAnimFrame = null, meshJointDeg = 0;
     let orbitTheta = 0.72, orbitPhi = 1.05, orbitRadius = 380;
@@ -1397,10 +1485,7 @@
       updateMeshReadouts();
     }
     function assembleMesh() {
-      meshParts.forEach(m => {
-        m.rotation.set(0, 0, 0);
-        m.position.copy(m.userData.homePos || new THREE.Vector3(0, 0, 0));
-      });
+      meshParts.forEach(m => { m.rotation.set(0, 0, 0); m.position.copy(m.userData.homePos || new THREE.Vector3(0, 0, 0)); });
       updateMeshReadouts();
     }
     function buildDefaultMeshParts() {
@@ -1446,8 +1531,7 @@
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-      geo.rotateX(-Math.PI / 2);
-      geo.computeBoundingBox();
+      geo.rotateX(-Math.PI / 2); geo.computeBoundingBox();
       return geo;
     }
     function loadStlFilesIntoMesh(fileList) {
@@ -1465,8 +1549,7 @@
             meshRoot.add(m); meshParts.push(m);
           });
           meshRoot.position.set(0, 0, 0); meshRoot.rotation.set(0, 0, 0); meshRoot.scale.set(1, 1, 1);
-          applyMeshMaterials();
-          setStatus(`Loaded ${loaded.length} STL part(s)`, 'bg-emerald-400');
+          applyMeshMaterials(); setStatus(`Loaded ${loaded.length} STL part(s)`, 'bg-emerald-400');
         })
         .catch(() => setStatus('Failed to parse STL file', 'bg-rose-500'));
     }
@@ -1656,9 +1739,14 @@
           setup: {
             model: "models/gemini-live-1",
             generationConfig: { responseModalities: ["AUDIO"] },
-            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. If the user asks to open an STL file in the 3D Mesh tab, call open_mesh_stl. When the user asks for a picture or image on a board tab, ALWAYS call pin_to_board_tab and populate imageUrl with a direct image URL (ending in .jpg/.png/.webp) if found, or put the best webpage URL in url so the app renders a live image preview card. If asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot (use an article/screenshot preview URL if available, otherwise leave imageUrl empty and provide url + dateRange). If asked what is on the user's calendar or to find a calendar event, call search_calendar_events. When the user casually implies you should go away/hide/head home, call control_avatar with position="home". When asked to come back out, call control_avatar with position="right".` }] },
+            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. If the user asks what is on the War Room board or asks to link/move/retitle/adjust a card, call get_board_state first so you know every existing node title and ID. NEVER auto-link cards to a center node; ONLY call link_board_items when the user explicitly tells you which two nodes to link. When asked to adjust an image crop/framing, call adjust_board_image. When asked to add or change a title directly above a node, call set_node_title. When asked to move an existing node, call move_board_node. When asked to research facts about a person and place them around a center node, use googleSearch to gather the facts, then call pin_to_board_tab with anchorTitle and placement set to the exact spot the user requested (top, bottom, left, right, top-left, top-right, bottom-left, bottom-right, center). When asked for a picture or image on a board tab, ALWAYS call pin_to_board_tab and populate imageUrl with a direct image URL (ending in .jpg/.png/.webp) if found, or put the best webpage URL in url so the app renders a live image preview card. When asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot. If asked to open an STL file in the 3D Mesh tab, call open_mesh_stl.` }] },
             tools: [{ googleSearch: {} }, { functionDeclarations: [
-              { name: "open_mesh_stl", description: "Switch to the 3D Mesh tab and open the STL file picker so the user can load an STL model.", parameters: { type: "OBJECT", properties: {} } },
+              { name: "open_mesh_stl", description: "Switch to the 3D Mesh tab and open the STL file picker.", parameters: { type: "OBJECT", properties: {} } },
+              { name: "get_board_state", description: "Inspect all existing nodes, header titles, positions, and links on the active War Room board.", parameters: { type: "OBJECT", properties: {} } },
+              { name: "link_board_items", description: "Manually link or unlink two existing nodes on the active board. Never auto-link unless requested.", parameters: { type: "OBJECT", properties: { fromRef: { type: "STRING" }, toRef: { type: "STRING" }, unlink: { type: "BOOLEAN" } }, required: ["fromRef", "toRef"] } },
+              { name: "set_node_title", description: "Add or update a custom header title displayed directly above a specific board node.", parameters: { type: "OBJECT", properties: { nodeRef: { type: "STRING" }, headerTitle: { type: "STRING" } }, required: ["nodeRef", "headerTitle"] } },
+              { name: "adjust_board_image", description: "Adjust the crop/framing (focusY, focusX, fit) of an image card on the active board.", parameters: { type: "OBJECT", properties: { nodeRef: { type: "STRING" }, focusY: { type: "STRING" }, focusX: { type: "STRING" }, fit: { type: "STRING" } }, required: ["nodeRef"] } },
+              { name: "move_board_node", description: "Move an existing node to coordinates, a canvas region, or relative to another node.", parameters: { type: "OBJECT", properties: { nodeRef: { type: "STRING" }, x: { type: "NUMBER" }, y: { type: "NUMBER" }, placement: { type: "STRING" }, anchorTitle: { type: "STRING" } }, required: ["nodeRef"] } },
               { name: "fly_to_place", parameters: { type: "OBJECT", properties: { name: { type: "STRING" }, lat: { type: "NUMBER" }, lng: { type: "NUMBER" }, summary: { type: "STRING" } }, required: ["name", "lat", "lng"] } },
               { name: "toggle_layer", parameters: { type: "OBJECT", properties: { layer: { type: "STRING" }, enabled: { type: "BOOLEAN" } }, required: ["layer", "enabled"] } },
               { name: "control_avatar", parameters: { type: "OBJECT", properties: { position: { type: "STRING" }, scale: { type: "NUMBER" } } } },
@@ -1666,8 +1754,8 @@
               { name: "search_calendar_events", parameters: { type: "OBJECT", properties: { query: { type: "STRING" }, timeMin: { type: "STRING" }, timeMax: { type: "STRING" }, maxResults: { type: "NUMBER" } } } },
               { name: "add_calendar_event", parameters: { type: "OBJECT", properties: { summary: { type: "STRING" }, startIso: { type: "STRING" } }, required: ["summary", "startIso"] } },
               { name: "add_dashboard_card", parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, summary: { type: "STRING" }, url: { type: "STRING" } }, required: ["title", "summary"] } },
-              { name: "pin_to_board_tab", description: "Find or create a named War Room board tab and pin a document/image/note card onto it.", parameters: { type: "OBJECT", properties: { tabName: { type: "STRING" }, title: { type: "STRING" }, summary: { type: "STRING" }, url: { type: "STRING" }, imageUrl: { type: "STRING" } }, required: ["tabName", "title"] } },
-              { name: "pin_article_screenshot", description: "Pin an article front-page screenshot preview with date range and clickable link overlay onto a War Room board tab.", parameters: { type: "OBJECT", properties: { tabName: { type: "STRING" }, title: { type: "STRING" }, dateRange: { type: "STRING" }, url: { type: "STRING" }, imageUrl: { type: "STRING" }, summary: { type: "STRING" } }, required: ["title", "url"] } }
+              { name: "pin_to_board_tab", description: "Find or create a named War Room board tab and pin a document/image/note/research card at a requested spot (with optional headerTitle and anchorTitle/placement).", parameters: { type: "OBJECT", properties: { tabName: { type: "STRING" }, title: { type: "STRING" }, headerTitle: { type: "STRING" }, summary: { type: "STRING" }, url: { type: "STRING" }, imageUrl: { type: "STRING" }, placement: { type: "STRING" }, anchorTitle: { type: "STRING" } }, required: ["title"] } },
+              { name: "pin_article_screenshot", description: "Pin an article front-page screenshot preview with date range and clickable link overlay onto a War Room board tab.", parameters: { type: "OBJECT", properties: { tabName: { type: "STRING" }, title: { type: "STRING" }, headerTitle: { type: "STRING" }, dateRange: { type: "STRING" }, url: { type: "STRING" }, imageUrl: { type: "STRING" }, summary: { type: "STRING" }, placement: { type: "STRING" }, anchorTitle: { type: "STRING" } }, required: ["title", "url"] } }
             ]}]
           }
         }));
@@ -1677,7 +1765,7 @@
           processor = inputCtx.createScriptProcessor(4096, 1, 1);
           inputCtx.createMediaStreamSource(micStream).connect(processor); processor.connect(inputCtx.destination);
           processor.onaudioprocess = (e) => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ realtimeInput: { audio: { data: ab2b64(f32to16k(e.inputBuffer.getChannelData(0), inputCtx.sampleRate)), mimeType: "audio/pcm;rate=16000" } } })); };
-          setStatus('Atlas v37 — Listening', 'bg-emerald-400 animate-pulse');
+          setStatus('Atlas v38 — Listening', 'bg-emerald-400 animate-pulse');
         } catch (_) { setStatus('Mic permission denied', 'bg-rose-500'); endLiveSession(); }
       };
       ws.onmessage = async (event) => {
@@ -1689,6 +1777,11 @@
           for (const fc of data.toolCall.functionCalls) {
             const a = fc.args || {};
             if (fc.name === 'open_mesh_stl') { openMeshTabAndPicker(); responses.push({ id: fc.id, name: fc.name, response: { result: 'Opened 3D Mesh tab and STL file picker.' } }); }
+            else if (fc.name === 'get_board_state') { responses.push({ id: fc.id, name: fc.name, response: { result: getBoardStateSummary() } }); }
+            else if (fc.name === 'link_board_items') { responses.push({ id: fc.id, name: fc.name, response: { result: linkBoardItems(a.fromRef, a.toRef, Boolean(a.unlink)) } }); }
+            else if (fc.name === 'set_node_title') { responses.push({ id: fc.id, name: fc.name, response: { result: setNodeHeaderTitle(a.nodeRef, a.headerTitle) } }); }
+            else if (fc.name === 'adjust_board_image') { responses.push({ id: fc.id, name: fc.name, response: { result: adjustBoardImage(a.nodeRef, a) } }); }
+            else if (fc.name === 'move_board_node') { responses.push({ id: fc.id, name: fc.name, response: { result: moveBoardNode(a.nodeRef, a) } }); }
             else if (fc.name === 'fly_to_place') { showPlaceOnGlobe(a.name, a.lat, a.lng, a.summary); responses.push({ id: fc.id, name: fc.name, response: { result: 'Done' } }); }
             else if (fc.name === 'toggle_layer') { await setLayerState(a.layer, a.enabled); responses.push({ id: fc.id, name: fc.name, response: { result: 'Done' } }); }
             else if (fc.name === 'control_avatar') { if (a.position) setAvatarPosition(a.position); if (a.scale != null) setAvatarScale(a.scale); responses.push({ id: fc.id, name: fc.name, response: { result: 'Done' } }); }
@@ -1701,22 +1794,34 @@
               const resolvedImg = a.imageUrl && isDirectImg(a.imageUrl)
                 ? a.imageUrl
                 : (a.imageUrl || (a.url ? `https://image.thum.io/get/width/800/crop/600/${a.url}` : ''));
-
-              createBoardItem({
+              const item = createBoardItem({
                 type: resolvedImg ? 'image' : 'intel',
                 title: a.title,
+                headerTitle: a.headerTitle || '',
                 summary: a.summary || '',
                 url: a.url || '',
-                img: resolvedImg
-              }, a.tabName);
+                img: resolvedImg,
+                placement: a.placement || '',
+                anchorTitle: a.anchorTitle || ''
+              }, a.tabName || null);
               setDashboardOpen(true);
-              responses.push({ id: fc.id, name: fc.name, response: { result: `Pinned image card to tab "${a.tabName}"` } });
+              responses.push({ id: fc.id, name: fc.name, response: { result: `Pinned "${item.title}" (${item.id}) to board.` } });
             }
             else if (fc.name === 'pin_article_screenshot') {
               const shotUrl = a.imageUrl || (a.url ? `https://image.thum.io/get/width/800/crop/600/${a.url}` : '');
-              createBoardItem({ type: 'article', title: a.title, dateRange: a.dateRange || '', summary: a.summary || '', url: a.url || '', img: shotUrl }, a.tabName || null);
+              const item = createBoardItem({
+                type: 'article',
+                title: a.title,
+                headerTitle: a.headerTitle || '',
+                dateRange: a.dateRange || '',
+                summary: a.summary || '',
+                url: a.url || '',
+                img: shotUrl,
+                placement: a.placement || '',
+                anchorTitle: a.anchorTitle || ''
+              }, a.tabName || null);
               setDashboardOpen(true);
-              responses.push({ id: fc.id, name: fc.name, response: { result: `Pinned article screenshot "${a.title}"` } });
+              responses.push({ id: fc.id, name: fc.name, response: { result: `Pinned article screenshot "${item.title}" (${item.id}).` } });
             }
           }
           if (responses.length && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
