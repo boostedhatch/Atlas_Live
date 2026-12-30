@@ -144,6 +144,12 @@
       color: #fff7ed;
       box-shadow: 0 0 10px rgba(234, 88, 12, 0.25);
     }
+    .wr-board-tab-close {
+      margin-left: 2px; padding: 0 4px; border-radius: 4px;
+      font-size: 11px; font-weight: 700; line-height: 1.2;
+      color: #fca5a5; background: transparent; border: none; cursor: pointer;
+    }
+    .wr-board-tab-close:hover { background: rgba(153, 27, 27, 0.7); color: #ffffff; }
     .wr-board-add-btn {
       display: inline-flex; align-items: center; justify-content: center;
       width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
@@ -214,6 +220,15 @@
     .wr-node.selected-node {
       border-color: #fb923c !important;
       box-shadow: 0 0 0 2px rgba(249,115,22,0.65), 0 0 24px rgba(234,88,12,0.45) !important;
+    }
+    .wr-node.pending-delete {
+      border-color: #f43f5e !important;
+      box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.75), 0 0 28px rgba(225, 29, 72, 0.55) !important;
+      animation: wrPendingDeletePulse 1.1s ease-in-out infinite;
+    }
+    @keyframes wrPendingDeletePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.015); }
     }
     .wr-node-header-title {
       position: absolute; left: 0; right: 0; bottom: calc(100% + 5px);
@@ -1068,7 +1083,7 @@
     }
     saveTickerPrefs(getTickerPrefs()); refreshTickerData(); setInterval(refreshTickerData, 90000);
 
-    // 4. WAR ROOM MULTI-BOARD + FRAMING + RESIZE + COLLISION + MEDIA KIND + GRID SNAP
+    // 4. WAR ROOM MULTI-BOARD + FRAMING + RESIZE + COLLISION + MEDIA KIND + GRID SNAP + TAB CLOSE + HIGHLIGHT DELETE
     const BOARDS_INDEX_KEY = 'atlas_wr_boards_index_v1', ACTIVE_BOARD_KEY = 'atlas_wr_active_board_v1', WORLD_W = 2200, WORLD_H = 1500;
     let boardList = (() => { try { const l = JSON.parse(localStorage.getItem(BOARDS_INDEX_KEY) || 'null'); return Array.isArray(l) && l.length ? l : [{ id: 'tab_1', name: 'New Tab' }]; } catch (_) { return [{ id: 'tab_1', name: 'New Tab' }]; } })();
     let activeBoardId = localStorage.getItem(ACTIVE_BOARD_KEY) || boardList[0].id;
@@ -1081,7 +1096,7 @@
     const nodesLayer = document.getElementById('wrNodesLayer'), linksSvg = document.getElementById('wrLinksSvg');
     const nodePopup = document.getElementById('wrNodePopup'), canvasPopup = document.getElementById('wrCanvasPopup');
     const minimapEl = document.getElementById('wrMinimap'), minimapCanvas = document.getElementById('wrMinimapCanvas'), minimapCtx = minimapCanvas.getContext('2d');
-    let resizingNodeId = null, activeResizeDrag = null;
+    let resizingNodeId = null, activeResizeDrag = null, pendingDeleteNodeId = null;
 
     function snapToGrid(val, step = 24) { return Math.round(val / step) * step; }
     function classifyBoardMedia({ url = '', img = '', width = 0, height = 0, type = '' }) {
@@ -1118,8 +1133,8 @@
       const mw = minimapCanvas.width, mh = minimapCanvas.height, sx = mw / WORLD_W, sy = mh / WORLD_H;
       minimapCtx.fillStyle = 'rgba(12, 8, 8, 0.96)'; minimapCtx.fillRect(0, 0, mw, mh);
       boardState.items.filter(i => !i.folderId).forEach(item => {
-        minimapCtx.fillStyle = 'rgba(153, 27, 27, 0.72)';
-        minimapCtx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
+        minimapCtx.fillStyle = item.id === pendingDeleteNodeId ? 'rgba(244, 63, 94, 0.85)' : 'rgba(153, 27, 27, 0.72)';
+        minimapCtx.strokeStyle = item.id === pendingDeleteNodeId ? '#fda4af' : 'rgba(239, 68, 68, 0.85)';
         minimapCtx.fillRect(item.x * sx, item.y * sy, Math.max(4, (item.w || 200) * sx), Math.max(3, (item.h || 110) * sy));
         minimapCtx.strokeRect(item.x * sx, item.y * sy, Math.max(4, (item.w || 200) * sx), Math.max(3, (item.h || 110) * sy));
       });
@@ -1166,6 +1181,33 @@
         || boardState.items.find(i => (i.headerTitle || '').trim().toLowerCase() === q)
         || boardState.items.find(i => (i.title || '').toLowerCase().includes(q));
     }
+    function deleteBoardNodeById(id) {
+      boardState.items = boardState.items.filter(i => i.id !== id);
+      boardState.links = boardState.links.filter(l => l.from !== id && l.to !== id);
+      if (resizingNodeId === id) resizingNodeId = null;
+      if (pendingDeleteNodeId === id) pendingDeleteNodeId = null;
+      saveBoard();
+      renderBoard();
+      hidePopups();
+    }
+    function deleteBoardTab(tabId) {
+      if (boardList.length <= 1) return { error: 'Keep at least one War Room tab.' };
+      const target = boardList.find(b => b.id === tabId);
+      if (!target) return { error: 'Tab not found.' };
+      if (!confirm(`Delete tab "${target.name}" and its saved board?`)) return { cancelled: true };
+      boardList = boardList.filter(b => b.id !== tabId);
+      localStorage.removeItem(boardKey(tabId));
+      localStorage.removeItem(camKey(tabId));
+      if (activeBoardId === tabId) {
+        activeBoardId = boardList[0].id;
+        boardState = loadBoard(activeBoardId);
+        pendingDeleteNodeId = null;
+        resizingNodeId = null;
+      }
+      saveBoardsIndex();
+      renderBoard();
+      return { deleted: true, tabId };
+    }
     function computePlacementCoords(placement, anchorRef, itemW = 240, itemH = 170) {
       const p = String(placement || '').toLowerCase().replace(/\s+/g, '-');
       const anchor = anchorRef ? findBoardItem(anchorRef) : null;
@@ -1211,7 +1253,7 @@
             maxY: Math.max(acc.maxY, i.y + (i.h || 140))
           }), { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity })
         : { minX: 80, minY: 60, maxX: 80, maxY: 60 };
-      return { ...summary, bounds };
+      return { ...summary, bounds, pendingDeleteNodeId };
     }
     function pickOrganizedSlot({ x, y, w = 240, h = 170, placement, anchorTitle, gap = 48 }) {
       let target = (x != null && y != null) ? { x, y } : computePlacementCoords(placement, anchorTitle, w, h);
@@ -1237,6 +1279,7 @@
       }
       activeBoardId = found.id;
       boardState = loadBoard(activeBoardId);
+      pendingDeleteNodeId = null;
       saveBoardsIndex();
       return activeBoardId;
     }
@@ -1336,7 +1379,7 @@
         addBtn('Down', () => { adjustBoardImage(item.id, { focusY: Math.min(100, (item.imgPosY ?? 15) + 10), fit: 'cover' }); openNodePopup(item, clientX, clientY); });
       }
       addBtn('Header', () => { const t = prompt('Header title above card (blank to clear):', item.headerTitle || ''); if (t !== null) { setNodeHeaderTitle(item.id, t); hidePopups(); } });
-      addBtn('Delete', () => { boardState.items = boardState.items.filter(i => i.id !== item.id); boardState.links = boardState.links.filter(l => l.from !== item.id && l.to !== item.id); if (resizingNodeId === item.id) resizingNodeId = null; saveBoard(); renderBoard(); hidePopups(); }, 'danger');
+      addBtn('Delete', () => { deleteBoardNodeById(item.id); }, 'danger');
       nodePopup.style.left = Math.min(window.innerWidth - 280, Math.max(8, clientX - 80)) + 'px';
       nodePopup.style.top = Math.min(window.innerHeight - 90, Math.max(60, clientY + 12)) + 'px';
       nodePopup.classList.remove('hidden');
@@ -1347,7 +1390,7 @@
         const fit = item.imgFit || 'cover';
         const posX = item.imgPosX ?? 50;
         const posY = item.imgPosY ?? 15;
-        const resizeCls = resizingNodeId === item.id ? ' resizing-node' : '';
+        const stateCls = (resizingNodeId === item.id ? ' resizing-node' : '') + (pendingDeleteNodeId === item.id ? ' pending-delete' : '');
         const headerHtml = item.headerTitle ? `<div class="wr-node-header-title">${escapeHtml(item.headerTitle)}</div>` : '';
         const kindBadge = (item.img || item.url) ? `<span class="wr-node-kind-badge">${escapeHtml(item.mediaKind || 'photo')}</span>` : '';
         const linkBtn = item.url ? `<a class="wr-node-link-overlay" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" onpointerdown="event.stopPropagation()">Open &nearr;</a>` : '';
@@ -1358,7 +1401,7 @@
           : (item.url ? `<div class="wr-node-img-wrap"><img data-node-id="${item.id}" style="${imgStyle}" src="${fallbackShot}" alt="${escapeHtml(item.title)}" onload="onBoardImgLoad(this)" />${linkBtn}</div>` : '');
         const dateTag = item.dateRange ? `<div class="text-[9px] text-amber-300 font-mono mt-0.5">${escapeHtml(item.dateRange)}</div>` : '';
         return `
-          <div class="wr-node${resizeCls}" data-id="${item.id}" style="left:${item.x}px;top:${item.y}px;width:${item.w}px;height:${item.h}px;">
+          <div class="wr-node${stateCls}" data-id="${item.id}" style="left:${item.x}px;top:${item.y}px;width:${item.w}px;height:${item.h}px;">
             ${headerHtml}
             <div class="text-xs font-bold text-orange-50 truncate">${escapeHtml(item.title)}${kindBadge}</div>
             ${dateTag}
@@ -1386,12 +1429,20 @@
     function renderBoardTabs() {
       tabsWrap.innerHTML = '';
       const addBtn = document.createElement('button'); addBtn.className = 'wr-board-add-btn'; addBtn.textContent = '+';
-      addBtn.onclick = () => { const n = prompt('New tab name:', 'New Tab'); if (!n) return; const id = 'b_' + Date.now(); boardList.push({ id, name: n.trim() }); activeBoardId = id; boardState = loadBoard(id); saveBoardsIndex(); renderBoard(); };
+      addBtn.onclick = () => { const n = prompt('New tab name:', 'New Tab'); if (!n) return; const id = 'b_' + Date.now(); boardList.push({ id, name: n.trim() }); activeBoardId = id; boardState = loadBoard(id); pendingDeleteNodeId = null; saveBoardsIndex(); renderBoard(); };
       tabsWrap.appendChild(addBtn);
       boardList.forEach(b => {
         const el = document.createElement('div'); el.className = 'wr-board-tab' + (b.id === activeBoardId ? ' active' : '');
-        el.textContent = b.name;
-        el.onclick = () => { activeBoardId = b.id; boardState = loadBoard(b.id); saveBoardsIndex(); renderBoard(); };
+        const label = document.createElement('span'); label.textContent = b.name;
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'wr-board-tab-close';
+        closeBtn.title = `Delete ${b.name}`;
+        closeBtn.textContent = '×';
+        closeBtn.onclick = (e) => { e.stopPropagation(); deleteBoardTab(b.id); };
+        el.appendChild(label);
+        el.appendChild(closeBtn);
+        el.onclick = () => { activeBoardId = b.id; boardState = loadBoard(b.id); pendingDeleteNodeId = null; saveBoardsIndex(); renderBoard(); };
         tabsWrap.appendChild(el);
       });
     }
@@ -1428,6 +1479,7 @@
         if (draggingItem) dragStart = { x: e.clientX, y: e.clientY, ix: draggingItem.x, iy: draggingItem.y };
       } else {
         hidePopups();
+        if (pendingDeleteNodeId) { pendingDeleteNodeId = null; renderBoard(); }
         panningBoard = true; panStart = { x: e.clientX, y: e.clientY, px: panX, py: panY };
       }
     });
@@ -1503,7 +1555,7 @@
 
     document.getElementById('addNoteBtn').addEventListener('click', () => { const t = prompt('Note title:', 'Intel Note'); if (t !== null) { const s = prompt('Details:', ''); createBoardItem({ type: 'note', title: t || 'Note', summary: s || '' }); } });
     document.getElementById('addFolderBtn').addEventListener('click', () => { const n = prompt('Folder name:', 'New Folder'); if (n !== null) createBoardItem({ type: 'folder', title: n || 'Folder' }); });
-    document.getElementById('dashClearBtn').addEventListener('click', () => { if (confirm('Clear all items on this board?')) { boardState = { items: [], links: [] }; resizingNodeId = null; saveBoard(); renderBoard(); } });
+    document.getElementById('dashClearBtn').addEventListener('click', () => { if (confirm('Clear all items on this board?')) { boardState = { items: [], links: [] }; resizingNodeId = null; pendingDeleteNodeId = null; saveBoard(); renderBoard(); } });
 
     // 5. GOOGLE CALENDAR OAUTH
     let gcalAccessToken = null;
@@ -1853,7 +1905,7 @@
           setup: {
             model: "models/gemini-live-1",
             generationConfig: { responseModalities: ["AUDIO"] },
-            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. Always call get_board_state before batch-pinning, linking, moving, or reorganizing so you acknowledge existing nodes and mediaKind (photo vs screenshot) and keep the canvas organized without moving existing cards or auto-linking. NEVER auto-link cards to a center node; ONLY call link_board_items when the user explicitly tells you which two nodes to link. When asked to adjust an image crop/framing, call adjust_board_image. When asked to add or change a title directly above a node, call set_node_title. When asked to move an existing node, call move_board_node. When asked to research facts about a person and place them around a center node, use googleSearch to gather the facts, then call pin_to_board_tab with anchorTitle and placement set to the exact spot the user requested. When asked for a picture or image on a board tab, ALWAYS call pin_to_board_tab and populate imageUrl with a direct image URL if found, or put the best webpage URL in url. When asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot. If asked to open an STL file in the 3D Mesh tab, call open_mesh_stl.` }] },
+            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. Always call get_board_state before batch-pinning, linking, moving, or reorganizing so you acknowledge existing nodes and mediaKind (photo vs screenshot) and keep the canvas organized without moving existing cards or auto-linking. NEVER auto-link cards to a center node; ONLY call link_board_items when the user explicitly tells you which two nodes to link. When asked to adjust an image crop/framing, call adjust_board_image. When asked to add or change a title directly above a node, call set_node_title. When asked to move an existing node, call move_board_node. When asked to delete a board node by voice, ALWAYS call request_delete_board_node first to highlight it in red, ask the user to confirm, and only call confirm_delete_board_node after they confirm. When asked to research facts about a person and place them around a center node, use googleSearch to gather the facts, then call pin_to_board_tab with anchorTitle and placement set to the exact spot the user requested. When asked for a picture or image on a board tab, ALWAYS call pin_to_board_tab and populate imageUrl with a direct image URL if found, or put the best webpage URL in url. When asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot. If asked to open an STL file in the 3D Mesh tab, call open_mesh_stl.` }] },
             tools: [{ googleSearch: {} }, { functionDeclarations: [
               { name: "open_mesh_stl", description: "Switch to the 3D Mesh tab and open the STL file picker.", parameters: { type: "OBJECT", properties: {} } },
               { name: "get_board_state", description: "Inspect all existing nodes, mediaKind, header titles, bounds, positions, and links on the active War Room board.", parameters: { type: "OBJECT", properties: {} } },
@@ -1861,6 +1913,8 @@
               { name: "set_node_title", description: "Add or update a custom header title displayed directly above a specific board node.", parameters: { type: "OBJECT", properties: { nodeRef: { type: "STRING" }, headerTitle: { type: "STRING" } }, required: ["nodeRef", "headerTitle"] } },
               { name: "adjust_board_image", description: "Adjust the crop/framing (focusY, focusX, fit) of an image card on the active board.", parameters: { type: "OBJECT", properties: { nodeRef: { type: "STRING" }, focusY: { type: "STRING" }, focusX: { type: "STRING" }, fit: { type: "STRING" } }, required: ["nodeRef"] } },
               { name: "move_board_node", description: "Move an existing node to coordinates, a canvas region, or relative to another node without overlapping.", parameters: { type: "OBJECT", properties: { nodeRef: { type: "STRING" }, x: { type: "NUMBER" }, y: { type: "NUMBER" }, placement: { type: "STRING" }, anchorTitle: { type: "STRING" } }, required: ["nodeRef"] } },
+              { name: "request_delete_board_node", description: "Highlight a candidate War Room node in red so the user can visually verify it before deleting. Do NOT delete yet; ask the user to confirm.", parameters: { type: "OBJECT", properties: { nodeRef: { type: "STRING" } }, required: ["nodeRef"] } },
+              { name: "confirm_delete_board_node", description: "Delete or cancel the currently highlighted pending-delete War Room node after the user confirms.", parameters: { type: "OBJECT", properties: { cancel: { type: "BOOLEAN" } } } },
               { name: "fly_to_place", parameters: { type: "OBJECT", properties: { name: { type: "STRING" }, lat: { type: "NUMBER" }, lng: { type: "NUMBER" }, summary: { type: "STRING" } }, required: ["name", "lat", "lng"] } },
               { name: "toggle_layer", parameters: { type: "OBJECT", properties: { layer: { type: "STRING" }, enabled: { type: "BOOLEAN" } }, required: ["layer", "enabled"] } },
               { name: "control_avatar", parameters: { type: "OBJECT", properties: { position: { type: "STRING" }, scale: { type: "NUMBER" } } } },
@@ -1896,6 +1950,32 @@
             else if (fc.name === 'set_node_title') { responses.push({ id: fc.id, name: fc.name, response: { result: setNodeHeaderTitle(a.nodeRef, a.headerTitle) } }); }
             else if (fc.name === 'adjust_board_image') { responses.push({ id: fc.id, name: fc.name, response: { result: adjustBoardImage(a.nodeRef, a) } }); }
             else if (fc.name === 'move_board_node') { responses.push({ id: fc.id, name: fc.name, response: { result: moveBoardNode(a.nodeRef, a) } }); }
+            else if (fc.name === 'request_delete_board_node') {
+              const target = findBoardItem(a.nodeRef);
+              if (!target) {
+                responses.push({ id: fc.id, name: fc.name, response: { result: { error: `No node matching "${a.nodeRef}" found on active board.` } } });
+              } else {
+                pendingDeleteNodeId = target.id;
+                setDashboardOpen(true);
+                renderBoard();
+                responses.push({ id: fc.id, name: fc.name, response: { result: { highlighted: true, id: target.id, title: target.title, message: 'Highlighted node in red. Ask the user to confirm deletion.' } } });
+              }
+            }
+            else if (fc.name === 'confirm_delete_board_node') {
+              if (!pendingDeleteNodeId) {
+                responses.push({ id: fc.id, name: fc.name, response: { result: { error: 'No node is currently highlighted for deletion.' } } });
+              } else if (a.cancel) {
+                const cancelledId = pendingDeleteNodeId;
+                pendingDeleteNodeId = null;
+                renderBoard();
+                responses.push({ id: fc.id, name: fc.name, response: { result: { cancelled: true, id: cancelledId } } });
+              } else {
+                const removed = findBoardItem(pendingDeleteNodeId);
+                const removedTitle = removed?.title || pendingDeleteNodeId;
+                deleteBoardNodeById(pendingDeleteNodeId);
+                responses.push({ id: fc.id, name: fc.name, response: { result: { deleted: true, title: removedTitle } } });
+              }
+            }
             else if (fc.name === 'fly_to_place') { showPlaceOnGlobe(a.name, a.lat, a.lng, a.summary); responses.push({ id: fc.id, name: fc.name, response: { result: 'Done' } }); }
             else if (fc.name === 'toggle_layer') { await setLayerState(a.layer, a.enabled); responses.push({ id: fc.id, name: fc.name, response: { result: 'Done' } }); }
             else if (fc.name === 'control_avatar') { if (a.position) setAvatarPosition(a.position); if (a.scale != null) setAvatarScale(a.scale); responses.push({ id: fc.id, name: fc.name, response: { result: 'Done' } }); }
