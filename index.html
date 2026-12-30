@@ -1177,8 +1177,9 @@
       if (!idOrTitle) return null;
       const q = String(idOrTitle).trim().toLowerCase();
       return boardState.items.find(i => i.id === idOrTitle)
-        || boardState.items.find(i => (i.title || '').trim().toLowerCase() === q)
         || boardState.items.find(i => (i.headerTitle || '').trim().toLowerCase() === q)
+        || boardState.items.find(i => (i.headerTitle || '').trim().toLowerCase().includes(q))
+        || boardState.items.find(i => (i.title || '').trim().toLowerCase() === q)
         || boardState.items.find(i => (i.title || '').toLowerCase().includes(q));
     }
     function deleteBoardNodeById(id) {
@@ -1395,10 +1396,11 @@
         const kindBadge = (item.img || item.url) ? `<span class="wr-node-kind-badge">${escapeHtml(item.mediaKind || 'photo')}</span>` : '';
         const linkBtn = item.url ? `<a class="wr-node-link-overlay" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" onpointerdown="event.stopPropagation()">Open &nearr;</a>` : '';
         const fallbackShot = item.url ? `https://image.thum.io/get/width/800/crop/600/${encodeURI(item.url)}` : '';
+        const safeFallback = escapeHtml(fallbackShot);
         const imgStyle = `--img-fit:${fit};--img-x:${posX}%;--img-y:${posY}%;`;
         const mediaBlock = item.img
-          ? `<div class="wr-node-img-wrap"><img data-node-id="${item.id}" style="${imgStyle}" src="${escapeHtml(item.img)}" alt="${escapeHtml(item.title)}" onload="onBoardImgLoad(this)" onerror="if('${fallbackShot}' && this.src!=='${fallbackShot}'){this.src='${fallbackShot}';}else{this.style.display='none';}" />${linkBtn}</div>`
-          : (item.url ? `<div class="wr-node-img-wrap"><img data-node-id="${item.id}" style="${imgStyle}" src="${fallbackShot}" alt="${escapeHtml(item.title)}" onload="onBoardImgLoad(this)" />${linkBtn}</div>` : '');
+          ? `<div class="wr-node-img-wrap"><img data-node-id="${item.id}" data-fallback="${safeFallback}" style="${imgStyle}" src="${escapeHtml(item.img)}" alt="${escapeHtml(item.title)}" onload="onBoardImgLoad(this)" onerror="if(this.dataset.fallback && this.src!==this.dataset.fallback){this.src=this.dataset.fallback;}else{this.style.display='none';}" />${linkBtn}</div>`
+          : (item.url ? `<div class="wr-node-img-wrap"><img data-node-id="${item.id}" style="${imgStyle}" src="${safeFallback}" alt="${escapeHtml(item.title)}" onload="onBoardImgLoad(this)" />${linkBtn}</div>` : '');
         const dateTag = item.dateRange ? `<div class="text-[9px] text-amber-300 font-mono mt-0.5">${escapeHtml(item.dateRange)}</div>` : '';
         return `
           <div class="wr-node${stateCls}" data-id="${item.id}" style="left:${item.x}px;top:${item.y}px;width:${item.w}px;height:${item.h}px;">
@@ -1555,6 +1557,27 @@
 
     document.getElementById('addNoteBtn').addEventListener('click', () => { const t = prompt('Note title:', 'Intel Note'); if (t !== null) { const s = prompt('Details:', ''); createBoardItem({ type: 'note', title: t || 'Note', summary: s || '' }); } });
     document.getElementById('addFolderBtn').addEventListener('click', () => { const n = prompt('Folder name:', 'New Folder'); if (n !== null) createBoardItem({ type: 'folder', title: n || 'Folder' }); });
+    document.getElementById('dashExportBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(boardState, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `atlas_board_${activeBoardId}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+    document.getElementById('dashImportInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0]; if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (Array.isArray(parsed.items)) {
+          boardState = { items: parsed.items, links: Array.isArray(parsed.links) ? parsed.links : [] };
+          pendingDeleteNodeId = null; resizingNodeId = null;
+          saveBoard(); renderBoard();
+          setStatus('Board JSON imported', 'bg-emerald-400');
+        }
+      } catch (_) { setStatus('Invalid JSON file', 'bg-rose-500'); }
+      e.target.value = '';
+    });
     document.getElementById('dashClearBtn').addEventListener('click', () => { if (confirm('Clear all items on this board?')) { boardState = { items: [], links: [] }; resizingNodeId = null; pendingDeleteNodeId = null; saveBoard(); renderBoard(); } });
 
     // 5. GOOGLE CALENDAR OAUTH
@@ -1905,7 +1928,7 @@
           setup: {
             model: "models/gemini-live-1",
             generationConfig: { responseModalities: ["AUDIO"] },
-            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. Always call get_board_state before batch-pinning, linking, moving, or reorganizing so you acknowledge existing nodes and mediaKind (photo vs screenshot) and keep the canvas organized without moving existing cards or auto-linking. NEVER auto-link cards to a center node; ONLY call link_board_items when the user explicitly tells you which two nodes to link. When asked to adjust an image crop/framing, call adjust_board_image. When asked to add or change a title directly above a node, call set_node_title. When asked to move an existing node, call move_board_node. When asked to delete a board node by voice, ALWAYS call request_delete_board_node first to highlight it in red, ask the user to confirm, and only call confirm_delete_board_node after they confirm. When asked to research facts about a person and place them around a center node, use googleSearch to gather the facts, then call pin_to_board_tab with anchorTitle and placement set to the exact spot the user requested. When asked for a picture or image on a board tab, ALWAYS call pin_to_board_tab and populate imageUrl with a direct image URL if found, or put the best webpage URL in url. When asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot. If asked to open an STL file in the 3D Mesh tab, call open_mesh_stl.` }] },
+            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. Always call get_board_state before batch-pinning, linking, moving, or reorganizing so you acknowledge existing nodes and mediaKind (photo vs screenshot) and keep the canvas organized without moving existing cards or auto-linking. NEVER auto-link cards to a center node; ONLY call link_board_items when the user explicitly tells you which two nodes to link. When asked to adjust an image crop/framing, call adjust_board_image. When asked to add or change a title directly above a node, call set_node_title. When asked to move an existing node, call move_board_node. When referencing nodes for linking, moving, or deleting, match the user's spoken names against custom headerTitle values first (returned by get_board_state) before falling back to the card title. When asked to delete a board node by voice, ALWAYS call request_delete_board_node first to highlight it in red, ask the user to confirm, and only call confirm_delete_board_node after they confirm. When asked to research facts about a person and place them around a center node, use googleSearch to gather the facts, then call pin_to_board_tab with anchorTitle and placement set to the exact spot the user requested. When asked for a picture or image on a board tab, ALWAYS call pin_to_board_tab and populate imageUrl with a direct image URL if found, or put the best webpage URL in url. When asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot. If asked to open an STL file in the 3D Mesh tab, call open_mesh_stl.` }] },
             tools: [{ googleSearch: {} }, { functionDeclarations: [
               { name: "open_mesh_stl", description: "Switch to the 3D Mesh tab and open the STL file picker.", parameters: { type: "OBJECT", properties: {} } },
               { name: "get_board_state", description: "Inspect all existing nodes, mediaKind, header titles, bounds, positions, and links on the active War Room board.", parameters: { type: "OBJECT", properties: {} } },
