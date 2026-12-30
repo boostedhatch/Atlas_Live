@@ -658,7 +658,7 @@
       <div class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-3">
         <div class="dash-card">
           <span class="dash-card-tag">Google Calendar OAuth</span>
-          <div class="text-sm font-semibold text-orange-50 mt-1">Voice Calendar Read, Search &amp; Add</div>
+          <div class="text-sm font-semibold text-orange-50 mt-1">Voice Calendar Read, Search, Add &amp; Delete</div>
           <div id="calIntelStatus" class="text-xs text-stone-300 mt-1">Not connected. Add your OAuth Client ID in Key settings and tap Connect Calendar.</div>
           <button id="connectCalBtn" class="mt-3 bg-orange-700 hover:bg-orange-600 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg">Connect Calendar</button>
         </div>
@@ -1564,6 +1564,18 @@
 
     document.getElementById('addNoteBtn').addEventListener('click', () => { const t = prompt('Note title:', 'Intel Note'); if (t !== null) { const s = prompt('Details:', ''); createBoardItem({ type: 'note', title: t || 'Note', summary: s || '' }); } });
     document.getElementById('addFolderBtn').addEventListener('click', () => { const n = prompt('Folder name:', 'New Folder'); if (n !== null) createBoardItem({ type: 'folder', title: n || 'Folder' }); });
+    document.getElementById('addImageInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const title = file.name.replace(/\.[^.]+$/, '') || 'Photo';
+        createBoardItem({ type: 'image', title, img: reader.result });
+        setStatus(`Added photo: ${title}`, 'bg-emerald-400');
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
     document.getElementById('dashExportBtn').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(boardState, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
@@ -1595,7 +1607,7 @@
       google.accounts.oauth2.initTokenClient({
         client_id: clientId,
         scope: 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events',
-        callback: (r) => { if (r.access_token) { gcalAccessToken = r.access_token; document.getElementById('calIntelStatus').textContent = 'Connected! Voice calendar read, search & add active.'; document.getElementById('teleCal').textContent = 'CAL: LIVE'; setStatus('Calendar Connected', 'bg-emerald-400'); } }
+        callback: (r) => { if (r.access_token) { gcalAccessToken = r.access_token; document.getElementById('calIntelStatus').textContent = 'Connected! Voice calendar read, search, add & delete active.'; document.getElementById('teleCal').textContent = 'CAL: LIVE'; setStatus('Calendar Connected', 'bg-emerald-400'); } }
       }).requestAccessToken({ prompt: 'consent' });
     });
     async function addGoogleCalendarEvent({ summary, startIso }) {
@@ -1614,7 +1626,27 @@
       const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, { headers: { Authorization: `Bearer ${gcalAccessToken}` } });
       if (!res.ok) return { error: 'Could not read calendar.' };
       const data = await res.json();
-      return { ok: true, events: (data.items || []).map(ev => ({ summary: ev.summary || '(No title)', start: ev.start?.dateTime || ev.start?.date || '' })) };
+      return { ok: true, events: (data.items || []).map(ev => ({ id: ev.id, summary: ev.summary || '(No title)', start: ev.start?.dateTime || ev.start?.date || '' })) };
+    }
+    async function deleteGoogleCalendarEvent({ eventId, query, timeMin, timeMax }) {
+      if (!gcalAccessToken) return { error: 'Calendar not connected.' };
+      let targetId = eventId;
+      let targetSummary = query || eventId;
+      if (!targetId) {
+        const res = await searchGoogleCalendarEvents({ query, timeMin, timeMax, maxResults: 5 });
+        if (res.error) return res;
+        const first = (res.events || [])[0];
+        if (!first) return { error: `No matching event found for "${query}".` };
+        targetId = first.id;
+        targetSummary = first.summary;
+      }
+      const del = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(targetId)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${gcalAccessToken}` }
+      });
+      return (del.ok || del.status === 204)
+        ? { ok: true, deleted: targetSummary, id: targetId }
+        : { error: `Failed to delete event (${del.status}).` };
     }
 
     // 6. 3D MESH / FORGE MODULE (Bambu Lab P2S 256^3)
@@ -1958,7 +1990,7 @@
           setup: {
             model: "models/gemini-live-1",
             generationConfig: { responseModalities: ["AUDIO"] },
-            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. Always call get_board_state before batch-pinning, linking, moving, or reorganizing so you acknowledge existing nodes and mediaKind (photo vs screenshot) and keep the canvas organized without moving existing cards or auto-linking. NEVER auto-link cards to a center node; ONLY call link_board_items when the user explicitly tells you which two nodes to link. When asked to adjust an image crop/framing, call adjust_board_image. When asked to add or change a title directly above a node, call set_node_title. When asked to move an existing node, call move_board_node. When referencing nodes for linking, moving, or deleting, match the user's spoken names against custom headerTitle values first (returned by get_board_state) before falling back to the card title. When asked to delete a board node by voice, ALWAYS call request_delete_board_node first to highlight it in red, ask the user to confirm, and only call confirm_delete_board_node after they confirm. CRITICAL: Whenever the user asks you to go home, hide, disappear, get off the screen, go in your box, or move/resize on screen, you MUST execute the control_avatar tool call BEFORE saying anything—do not just acknowledge verbally. Interpret natural-language avatar commands flexibly without requiring exact wording: if the user asks her to go home, dock, hide, step off, or disappear, call control_avatar with position="home"; if they ask her to come out of her box, show herself, or come back, call control_avatar with position="right" (or their requested spot). For corner or screen movement requests (including "top left", "upper left", "top right", "upper right", "lower left", "bottom left", "lower right", "bottom right", "center"), call control_avatar with the matching position. When asked to make herself bigger, larger, giant, or adjust size, call control_avatar with a higher scale (up to 4.0, e.g. 1.6–3.0 for bigger, 0.6–1.0 for smaller). When asked to research facts about a person and place them around a center node, use googleSearch to gather the facts, then call pin_to_board_tab with anchorTitle and placement set to the exact spot the user requested. When asked for a picture or image on a board tab, ALWAYS call pin_to_board_tab and populate imageUrl with a direct image URL if found, or put the best webpage URL in url. When asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot. If asked to open an STL file in the 3D Mesh tab, call open_mesh_stl.` }] },
+            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. Always call get_board_state before batch-pinning, linking, moving, or reorganizing so you acknowledge existing nodes and mediaKind (photo vs screenshot) and keep the canvas organized without moving existing cards or auto-linking. NEVER auto-link cards to a center node; ONLY call link_board_items when the user explicitly tells you which two nodes to link. When asked to adjust an image crop/framing, call adjust_board_image. When asked to add or change a title directly above a node, call set_node_title. When asked to move an existing node, call move_board_node. When referencing nodes for linking, moving, or deleting, match the user's spoken names against custom headerTitle values first (returned by get_board_state) before falling back to the card title. When asked to delete a board node by voice, ALWAYS call request_delete_board_node first to highlight it in red, ask the user to confirm, and only call confirm_delete_board_node after they confirm. When asked to delete a calendar event, always call search_calendar_events first, read the event title and date/time back to the user, and wait for confirmation before calling delete_calendar_event. CRITICAL: Whenever the user asks you to go home, hide, disappear, get off the screen, go in your box, or move/resize on screen, you MUST execute the control_avatar tool call BEFORE saying anything—do not just acknowledge verbally. Interpret natural-language avatar commands flexibly without requiring exact wording: if the user asks her to go home, dock, hide, step off, or disappear, call control_avatar with position="home"; if they ask her to come out of her box, show herself, or come back, call control_avatar with position="right" (or their requested spot). For corner or screen movement requests (including "top left", "upper left", "top right", "upper right", "lower left", "bottom left", "lower right", "bottom right", "center"), call control_avatar with the matching position. When asked to make herself bigger, larger, giant, or adjust size, call control_avatar with a higher scale (up to 4.0, e.g. 1.6–3.0 for bigger, 0.6–1.0 for smaller). When asked to research facts about a person and place them around a center node, use googleSearch to gather the facts, then call pin_to_board_tab with anchorTitle and placement set to the exact spot the user requested. When asked for a picture or image on a board tab, ALWAYS call pin_to_board_tab and populate imageUrl with a direct image URL if found, or put the best webpage URL in url. When asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot. If asked to open an STL file in the 3D Mesh tab, call open_mesh_stl.` }] },
             tools: [{ googleSearch: {} }, { functionDeclarations: [
               { name: "open_mesh_stl", description: "Switch to the 3D Mesh tab and open the STL file picker.", parameters: { type: "OBJECT", properties: {} } },
               { name: "get_board_state", description: "Inspect all existing nodes, mediaKind, header titles, bounds, positions, and links on the active War Room board.", parameters: { type: "OBJECT", properties: {} } },
@@ -1974,6 +2006,7 @@
               { name: "set_language", parameters: { type: "OBJECT", properties: { language: { type: "STRING" } }, required: ["language"] } },
               { name: "search_calendar_events", parameters: { type: "OBJECT", properties: { query: { type: "STRING" }, timeMin: { type: "STRING" }, timeMax: { type: "STRING" }, maxResults: { type: "NUMBER" } } } },
               { name: "add_calendar_event", parameters: { type: "OBJECT", properties: { summary: { type: "STRING" }, startIso: { type: "STRING" } }, required: ["summary", "startIso"] } },
+              { name: "delete_calendar_event", description: "Delete an event from the user's primary Google Calendar by eventId or search query. Always call search_calendar_events first and ask the user to confirm before deleting.", parameters: { type: "OBJECT", properties: { eventId: { type: "STRING" }, query: { type: "STRING" }, timeMin: { type: "STRING" }, timeMax: { type: "STRING" } } } },
               { name: "add_dashboard_card", parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, summary: { type: "STRING" }, url: { type: "STRING" } }, required: ["title", "summary"] } },
               { name: "pin_to_board_tab", description: "Find or create a named War Room board tab and pin a document/image/note/research card into an organized non-overlapping slot.", parameters: { type: "OBJECT", properties: { tabName: { type: "STRING" }, title: { type: "STRING" }, headerTitle: { type: "STRING" }, summary: { type: "STRING" }, url: { type: "STRING" }, imageUrl: { type: "STRING" }, placement: { type: "STRING" }, anchorTitle: { type: "STRING" } }, required: ["title"] } },
               { name: "pin_article_screenshot", description: "Pin an article front-page screenshot preview with date range and clickable link overlay onto a War Room board tab.", parameters: { type: "OBJECT", properties: { tabName: { type: "STRING" }, title: { type: "STRING" }, headerTitle: { type: "STRING" }, dateRange: { type: "STRING" }, url: { type: "STRING" }, imageUrl: { type: "STRING" }, summary: { type: "STRING" }, placement: { type: "STRING" }, anchorTitle: { type: "STRING" } }, required: ["title", "url"] } }
@@ -2039,6 +2072,7 @@
             else if (fc.name === 'set_language') { setPreferredLanguage(a.language); responses.push({ id: fc.id, name: fc.name, response: { result: `Language set to ${preferredLanguage}` } }); }
             else if (fc.name === 'search_calendar_events') { const r = await searchGoogleCalendarEvents(a); responses.push({ id: fc.id, name: fc.name, response: { result: r } }); }
             else if (fc.name === 'add_calendar_event') { const r = await addGoogleCalendarEvent(a); responses.push({ id: fc.id, name: fc.name, response: { result: r.ok ? 'Added' : r.error } }); }
+            else if (fc.name === 'delete_calendar_event') { const r = await deleteGoogleCalendarEvent(a); responses.push({ id: fc.id, name: fc.name, response: { result: r.ok ? `Deleted "${r.deleted}"` : r.error } }); }
             else if (fc.name === 'add_dashboard_card') { createBoardItem({ type: 'intel', title: a.title, summary: a.summary, url: a.url || '' }); setDashboardOpen(true); responses.push({ id: fc.id, name: fc.name, response: { result: 'Pinned' } }); }
             else if (fc.name === 'pin_to_board_tab') {
               const isDirectImg = (u) => /\.(png|jpe?g|gif|webp|avif|svg)(\?.*)?$/i.test(u || '');
