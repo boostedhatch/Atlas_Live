@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#090808" />
   <link rel="manifest" href="manifest.json" />
-  <title>Atlas Live v38 — War Room Command Center</title>
+  <title>Atlas Live v39 — War Room Command Center</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cesium.com/downloads/cesiumjs/releases/1.148.1/Build/Cesium/Cesium.js"></script>
   <link href="https://cesium.com/downloads/cesiumjs/releases/1.148.1/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
@@ -151,6 +151,13 @@
       color: #fff7ed;
       box-shadow: 0 0 10px rgba(234, 88, 12, 0.25);
     }
+    /* Fix #25: Cross-tab hover target feedback */
+    .wr-board-tab.drag-hover-target {
+      border-color: #22d3ee !important;
+      background: rgba(8, 145, 178, 0.35) !important;
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.65) !important;
+      transform: scale(1.04);
+    }
     .wr-board-tab-close {
       margin-left: 2px; padding: 0 4px; border-radius: 4px;
       font-size: 11px; font-weight: 700; line-height: 1.2;
@@ -224,9 +231,10 @@
       display: flex; flex-direction: column; overflow: visible;
     }
     .wr-node:hover { border-color: rgba(251,146,60,0.8); }
+    /* Fix #24: Distinct cyan highlight when node is tapped/selected for dragging */
     .wr-node.selected-node {
-      border-color: #fb923c !important;
-      box-shadow: 0 0 0 2px rgba(249,115,22,0.65), 0 0 24px rgba(234,88,12,0.45) !important;
+      border-color: #22d3ee !important;
+      box-shadow: 0 0 0 2px rgba(34,211,238,0.75), 0 0 24px rgba(34,211,238,0.38) !important;
     }
     .wr-node.pending-delete {
       border-color: #f43f5e !important;
@@ -441,7 +449,7 @@
     <div class="bg-[#0e0a09]/88 backdrop-blur-md border border-orange-900/60 px-3 py-1.5 rounded-xl pointer-events-auto">
       <div class="text-xs font-bold tracking-wider uppercase flex items-center gap-1.5 text-orange-50">
         <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-        Atlas v38
+        Atlas v39
       </div>
       <div id="status" class="text-[10px] text-stone-400">Tap Key to connect</div>
     </div>
@@ -488,7 +496,7 @@
     <!-- TAB: FREE-FORM BOARD CANVAS -->
     <div id="tab-board" class="flex-1 flex flex-col min-h-0 overflow-hidden relative">
       <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 border-b border-orange-950/80 bg-[#0d0908]/90 shrink-0">
-        <div class="text-[10px] text-stone-400 w-full">Drag blank space to roam · Pinch or scroll to zoom · Tap any card for <b>Resize / Frame / Crop / Header Title / Delete</b> · Bottom-right minimap to jump</div>
+        <div class="text-[10px] text-stone-400 w-full">Tap card to highlight · Drag highlighted card (hover a tab to move across tabs) · Full-fidelity Export/Import includes ink &amp; camera · Bottom-right minimap to jump</div>
         <div class="flex items-center gap-1.5 flex-wrap w-full">
           <button id="addNoteBtn" class="text-[10px] text-orange-100 bg-orange-900/40 hover:bg-orange-800/60 px-2.5 py-1 rounded border border-orange-700/60">+ Note</button>
           <button id="addFolderBtn" class="text-[10px] text-amber-200 bg-amber-900/35 hover:bg-amber-800/55 px-2.5 py-1 rounded border border-amber-600/60">+ Folder</button>
@@ -1090,21 +1098,48 @@
     }
     saveTickerPrefs(getTickerPrefs()); refreshTickerData(); setInterval(refreshTickerData, 90000);
 
-    // 4. WAR ROOM MULTI-BOARD + FRAMING + RESIZE + COLLISION + MEDIA KIND + GRID SNAP + TAB CLOSE + HIGHLIGHT DELETE
+    // 4. WAR ROOM MULTI-BOARD + #23-#27 FIXES
     const BOARDS_INDEX_KEY = 'atlas_wr_boards_index_v1', ACTIVE_BOARD_KEY = 'atlas_wr_active_board_v1', WORLD_W = 2200, WORLD_H = 1500;
     let boardList = (() => { try { const l = JSON.parse(localStorage.getItem(BOARDS_INDEX_KEY) || 'null'); return Array.isArray(l) && l.length ? l : [{ id: 'tab_1', name: 'New Tab' }]; } catch (_) { return [{ id: 'tab_1', name: 'New Tab' }]; } })();
     let activeBoardId = localStorage.getItem(ACTIVE_BOARD_KEY) || boardList[0].id;
-    const boardKey = (id) => `atlas_wr_board_${id}`, camKey = (id) => `atlas_wr_cam_${id}`;
+    const boardKey = (id) => `atlas_wr_board_${id}`, camKey = (id) => `atlas_wr_cam_${id}`, inkKey = (id) => `atlas_wr_ink_${id}`;
     const tabsWrap = document.getElementById('wrBoardTabsWrap'), tabPopup = document.getElementById('wrTabPopup');
     function hidePopups() { nodePopup.classList.add('hidden'); canvasPopup.classList.add('hidden'); tabPopup.classList.add('hidden'); }
     function loadBoard(id = activeBoardId) { try { const d = JSON.parse(localStorage.getItem(boardKey(id)) || '{}'); return { items: Array.isArray(d.items) ? d.items : [], links: Array.isArray(d.links) ? d.links : [] }; } catch (_) { return { items: [], links: [] }; } }
-    let boardState = loadBoard(activeBoardId), boardZoom = 1, panX = 0, panY = 0;
+    function loadCamera(id = activeBoardId) { try { const c = JSON.parse(localStorage.getItem(camKey(id)) || '{}'); return { panX: Number(c.panX) || 0, panY: Number(c.panY) || 0, boardZoom: Number(c.boardZoom) || 1 }; } catch (_) { return { panX: 0, panY: 0, boardZoom: 1 }; } }
+    let boardState = loadBoard(activeBoardId);
+    let { panX, panY, boardZoom } = loadCamera(activeBoardId);
     const boardViewport = document.getElementById('wrBoardViewport'), boardCanvasEl = document.getElementById('wrBoardCanvas');
     const nodesLayer = document.getElementById('wrNodesLayer'), linksSvg = document.getElementById('wrLinksSvg');
+    const inkCanvas = document.getElementById('wrInkCanvas'), inkCtx = inkCanvas.getContext('2d');
     const nodePopup = document.getElementById('wrNodePopup'), canvasPopup = document.getElementById('wrCanvasPopup');
     const minimapEl = document.getElementById('wrMinimap'), minimapCanvas = document.getElementById('wrMinimapCanvas'), minimapCtx = minimapCanvas.getContext('2d');
     let resizingNodeId = null, activeResizeDrag = null, pendingDeleteNodeId = null;
     let selectedNodeId = null;
+
+    function saveInkForBoard(id = activeBoardId) { try { localStorage.setItem(inkKey(id), inkCanvas.toDataURL('image/png')); } catch (_) {} }
+    function restoreInkForBoard(id = activeBoardId, dataUrl = null) {
+      inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
+      const src = dataUrl || localStorage.getItem(inkKey(id));
+      if (!src) return;
+      const img = new Image();
+      img.onload = () => { inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height); inkCtx.drawImage(img, 0, 0, inkCanvas.width, inkCanvas.height); };
+      img.src = src;
+    }
+
+    // Fix #23: Edge-aware node geometry
+    function getNodeEdges(item) {
+      const w = item.w || 235, h = item.h || 140;
+      return {
+        left: Math.round(item.x),
+        right: Math.round(item.x + w),
+        top: Math.round(item.y),
+        bottom: Math.round(item.y + h),
+        headerTop: Math.round(item.y - (item.headerTitle ? 28 : 0)),
+        centerX: Math.round(item.x + w / 2),
+        centerY: Math.round(item.y + h / 2)
+      };
+    }
 
     function snapToGrid(val, step = 24) { return Math.round(val / step) * step; }
     function classifyBoardMedia({ url = '', img = '', width = 0, height = 0, type = '' }) {
@@ -1141,8 +1176,8 @@
       const mw = minimapCanvas.width, mh = minimapCanvas.height, sx = mw / WORLD_W, sy = mh / WORLD_H;
       minimapCtx.fillStyle = 'rgba(12, 8, 8, 0.96)'; minimapCtx.fillRect(0, 0, mw, mh);
       boardState.items.filter(i => !i.folderId).forEach(item => {
-        minimapCtx.fillStyle = item.id === pendingDeleteNodeId ? 'rgba(244, 63, 94, 0.85)' : 'rgba(153, 27, 27, 0.72)';
-        minimapCtx.strokeStyle = item.id === pendingDeleteNodeId ? '#fda4af' : 'rgba(239, 68, 68, 0.85)';
+        minimapCtx.fillStyle = item.id === pendingDeleteNodeId ? 'rgba(244, 63, 94, 0.85)' : item.id === selectedNodeId ? 'rgba(34, 211, 238, 0.72)' : 'rgba(153, 27, 27, 0.72)';
+        minimapCtx.strokeStyle = item.id === pendingDeleteNodeId ? '#fda4af' : item.id === selectedNodeId ? '#22d3ee' : 'rgba(239, 68, 68, 0.85)';
         minimapCtx.fillRect(item.x * sx, item.y * sy, Math.max(4, (item.w || 200) * sx), Math.max(3, (item.h || 110) * sy));
         minimapCtx.strokeRect(item.x * sx, item.y * sy, Math.max(4, (item.w || 200) * sx), Math.max(3, (item.h || 110) * sy));
       });
@@ -1178,9 +1213,11 @@
       linksSvg.innerHTML = boardState.links.map(l => {
         const a = boardState.items.find(i => i.id === l.from), b = boardState.items.find(i => i.id === l.to);
         if (!a || !b) return '';
-        return `<line x1="${a.x + (a.w||220)/2}" y1="${a.y + (a.h||120)/2}" x2="${b.x + (b.w||220)/2}" y2="${b.y + (b.h||120)/2}" stroke="#fb923c" stroke-width="2.5" />`;
+        const ea = getNodeEdges(a), eb = getNodeEdges(b);
+        return `<line x1="${ea.centerX}" y1="${ea.centerY}" x2="${eb.centerX}" y2="${eb.centerY}" stroke="#fb923c" stroke-width="2.5" />`;
       }).join('');
     }
+    // Fix #23: Header-first node lookup
     function findBoardItem(idOrTitle) {
       if (!idOrTitle) return null;
       const q = String(idOrTitle).trim().toLowerCase();
@@ -1208,36 +1245,36 @@
       boardList = boardList.filter(b => b.id !== tabId);
       localStorage.removeItem(boardKey(tabId));
       localStorage.removeItem(camKey(tabId));
+      localStorage.removeItem(inkKey(tabId));
       if (activeBoardId === tabId) {
-        activeBoardId = boardList[0].id;
-        boardState = loadBoard(activeBoardId);
-        pendingDeleteNodeId = null;
-        resizingNodeId = null;
+        switchBoardTab(boardList[0].id);
+        return { deleted: true, tabId };
       }
       saveBoardsIndex();
       renderBoard();
       return { deleted: true, tabId };
     }
+    // Fix #23: Edge-aware directional placement with headroom auto-shift
     function computePlacementCoords(placement, anchorRef, itemW = 240, itemH = 170) {
       const p = String(placement || '').toLowerCase().replace(/\s+/g, '-');
       const anchor = anchorRef ? findBoardItem(anchorRef) : null;
       if (anchor) {
-        const ax = anchor.x, ay = anchor.y, aw = anchor.w || 235, ah = anchor.h || 140, gap = 50;
-        if (p === 'top' || p === 'above') return { x: ax + (aw - itemW) / 2, y: ay - itemH - gap };
-        if (p === 'bottom' || p === 'below') return { x: ax + (aw - itemW) / 2, y: ay + ah + gap };
-        if (p === 'left') return { x: ax - itemW - gap, y: ay + (ah - itemH) / 2 };
-        if (p === 'right') return { x: ax + aw + gap, y: ay + (ah - itemH) / 2 };
-        if (p === 'top-left' || p === 'upper-left') return { x: ax - itemW - gap, y: ay - itemH - gap };
-        if (p === 'top-right' || p === 'upper-right') return { x: ax + aw + gap, y: ay - itemH - gap };
-        if (p === 'bottom-left' || p === 'lower-left') return { x: ax - itemW - gap, y: ay + ah + gap };
-        if (p === 'bottom-right' || p === 'lower-right') return { x: ax + aw + gap, y: ay + ah + gap };
+        const e = getNodeEdges(anchor), gap = 54, headroom = 32;
+        if (p === 'top' || p === 'above') return { x: e.centerX - itemW / 2, y: e.headerTop - itemH - gap };
+        if (p === 'bottom' || p === 'below') return { x: e.centerX - itemW / 2, y: e.bottom + gap };
+        if (p === 'left') return { x: e.left - itemW - gap, y: Math.max(headroom, e.centerY - itemH / 2) };
+        if (p === 'right') return { x: e.right + gap, y: Math.max(headroom, e.centerY - itemH / 2) };
+        if (p === 'top-left' || p === 'upper-left') return { x: e.left - itemW - gap, y: e.headerTop - itemH - gap };
+        if (p === 'top-right' || p === 'upper-right') return { x: e.right + gap, y: e.headerTop - itemH - gap };
+        if (p === 'bottom-left' || p === 'lower-left') return { x: e.left - itemW - gap, y: e.bottom + gap };
+        if (p === 'bottom-right' || p === 'lower-right') return { x: e.right + gap, y: e.bottom + gap };
       }
       if (p === 'center') return { x: Math.round((WORLD_W - itemW) / 2), y: Math.round((WORLD_H - itemH) / 2) };
-      if (p === 'top-left' || p === 'upper-left') return { x: 100, y: 80 };
-      if (p === 'top-right' || p === 'upper-right') return { x: WORLD_W - itemW - 100, y: 80 };
+      if (p === 'top-left' || p === 'upper-left') return { x: 100, y: 90 };
+      if (p === 'top-right' || p === 'upper-right') return { x: WORLD_W - itemW - 100, y: 90 };
       if (p === 'bottom-left' || p === 'lower-left') return { x: 100, y: WORLD_H - itemH - 100 };
       if (p === 'bottom-right' || p === 'lower-right') return { x: WORLD_W - itemW - 100, y: WORLD_H - itemH - 100 };
-      if (p === 'top') return { x: Math.round((WORLD_W - itemW) / 2), y: 80 };
+      if (p === 'top') return { x: Math.round((WORLD_W - itemW) / 2), y: 90 };
       if (p === 'bottom') return { x: Math.round((WORLD_W - itemW) / 2), y: WORLD_H - itemH - 100 };
       if (p === 'left') return { x: 100, y: Math.round((WORLD_H - itemH) / 2) };
       if (p === 'right') return { x: WORLD_W - itemW - 100, y: Math.round((WORLD_H - itemH) / 2) };
@@ -1248,7 +1285,7 @@
       return {
         activeTab,
         allTabs: boardList.map(b => b.name),
-        items: boardState.items.map(i => ({ id: i.id, title: i.title, headerTitle: i.headerTitle || '', type: i.type, mediaKind: i.mediaKind || 'note', x: Math.round(i.x), y: Math.round(i.y), w: Math.round(i.w || 235), h: Math.round(i.h || 140) })),
+        items: boardState.items.map(i => ({ id: i.id, title: i.title, headerTitle: i.headerTitle || '', type: i.type, mediaKind: i.mediaKind || 'note', edges: getNodeEdges(i) })),
         links: boardState.links.map(l => ({ from: boardState.items.find(i => i.id === l.from)?.title || l.from, to: boardState.items.find(i => i.id === l.to)?.title || l.to }))
       };
     }
@@ -1256,14 +1293,12 @@
       const summary = getBoardStateSummary();
       const visible = boardState.items.filter(i => !i.folderId);
       const bounds = visible.length
-        ? visible.reduce((acc, i) => ({
-            minX: Math.min(acc.minX, i.x),
-            minY: Math.min(acc.minY, i.y),
-            maxX: Math.max(acc.maxX, i.x + (i.w || 235)),
-            maxY: Math.max(acc.maxY, i.y + (i.h || 140))
-          }), { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity })
+        ? visible.reduce((acc, i) => {
+            const e = getNodeEdges(i);
+            return { minX: Math.min(acc.minX, e.left), minY: Math.min(acc.minY, e.headerTop), maxX: Math.max(acc.maxX, e.right), maxY: Math.max(acc.maxY, e.bottom) };
+          }, { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity })
         : { minX: 80, minY: 60, maxX: 80, maxY: 60 };
-      return { ...summary, bounds, pendingDeleteNodeId };
+      return { ...summary, bounds, selectedNodeId, pendingDeleteNodeId };
     }
     function pickOrganizedSlot({ x, y, w = 240, h = 170, placement, anchorTitle, gap = 48 }) {
       let target = (x != null && y != null) ? { x, y } : computePlacementCoords(placement, anchorTitle, w, h);
@@ -1272,7 +1307,7 @@
         const visible = boardState.items.filter(i => !i.folderId);
         const idx = visible.length;
         const baseX = Number.isFinite(snap.bounds.minX) ? Math.max(80, snap.bounds.minX) : 80;
-        const baseY = idx === 0 ? 80 : (Number.isFinite(snap.bounds.maxY) ? snap.bounds.maxY + gap : 80);
+        const baseY = idx === 0 ? 90 : (Number.isFinite(snap.bounds.maxY) ? snap.bounds.maxY + gap : 90);
         target = { x: baseX + (idx % 3) * (w + gap), y: baseY };
       }
       const free = findNonOverlappingPos(snapToGrid(target.x, 24), snapToGrid(target.y, 24), w, h, null, Math.max(28, gap));
@@ -1287,10 +1322,7 @@
         found = { id, name: String(tabName).trim() };
         boardList.push(found);
       }
-      activeBoardId = found.id;
-      boardState = loadBoard(activeBoardId);
-      pendingDeleteNodeId = null;
-      saveBoardsIndex();
+      switchBoardTab(found.id);
       return activeBoardId;
     }
     function createBoardItem(opts, targetTabName = null) {
@@ -1319,6 +1351,45 @@
       };
       boardState.items.push(item); saveBoard(); renderBoard(); return item;
     }
+    // Fix #26: Deep-clone full node contents & prune stale links when moving across tabs
+    function moveNodeBetweenBoards(nodeId, sourceBoardId, targetBoardId) {
+      if (!nodeId || sourceBoardId === targetBoardId) return false;
+      const srcData = sourceBoardId === activeBoardId ? boardState : loadBoard(sourceBoardId);
+      const tgtData = targetBoardId === activeBoardId ? boardState : loadBoard(targetBoardId);
+      const idx = srcData.items.findIndex(i => i.id === nodeId);
+      if (idx === -1) return false;
+      const raw = srcData.items[idx];
+      const cloned = {
+        id: raw.id,
+        type: raw.type || 'note',
+        mediaKind: raw.mediaKind || 'note',
+        title: raw.title || 'Note',
+        headerTitle: raw.headerTitle || '',
+        summary: raw.summary || '',
+        url: raw.url || '',
+        img: raw.img || '',
+        imgPosX: raw.imgPosX ?? 50,
+        imgPosY: raw.imgPosY ?? 15,
+        imgFit: raw.imgFit || 'cover',
+        dateRange: raw.dateRange || '',
+        x: raw.x ?? 120,
+        y: raw.y ?? 120,
+        w: raw.w || 235,
+        h: raw.h || 140
+      };
+      srcData.items.splice(idx, 1);
+      const srcIds = new Set(srcData.items.map(i => i.id));
+      srcData.links = (srcData.links || []).filter(l => srcIds.has(l.from) && srcIds.has(l.to));
+      tgtData.items.push(cloned);
+      const tgtIds = new Set(tgtData.items.map(i => i.id));
+      tgtData.links = (tgtData.links || []).filter(l => tgtIds.has(l.from) && tgtIds.has(l.to));
+      localStorage.setItem(boardKey(sourceBoardId), JSON.stringify(srcData));
+      localStorage.setItem(boardKey(targetBoardId), JSON.stringify(tgtData));
+      if (activeBoardId === sourceBoardId) boardState = srcData;
+      if (activeBoardId === targetBoardId) boardState = tgtData;
+      return true;
+    }
+
     function adjustBoardImage(idOrTitle, { focusY, focusX, fit }) {
       const item = findBoardItem(idOrTitle);
       if (!item) return { error: `No card matching "${idOrTitle}" found on active board.` };
@@ -1436,14 +1507,26 @@
         renderBoard();
       }
     };
+    function switchBoardTab(tabId, preserveDragState = false) {
+      saveInkForBoard(activeBoardId);
+      activeBoardId = tabId;
+      boardState = loadBoard(tabId);
+      const cam = loadCamera(tabId);
+      panX = cam.panX; panY = cam.panY; boardZoom = cam.boardZoom;
+      if (!preserveDragState) { selectedNodeId = null; pendingDeleteNodeId = null; resizingNodeId = null; }
+      saveBoardsIndex();
+      applyBoardTransform();
+      renderBoard();
+      restoreInkForBoard(tabId);
+    }
     function saveBoardsIndex() { localStorage.setItem(BOARDS_INDEX_KEY, JSON.stringify(boardList)); localStorage.setItem(ACTIVE_BOARD_KEY, activeBoardId); renderBoardTabs(); }
     function renderBoardTabs() {
       tabsWrap.innerHTML = '';
       const addBtn = document.createElement('button'); addBtn.className = 'wr-board-add-btn'; addBtn.textContent = '+';
-      addBtn.onclick = () => { const n = prompt('New tab name:', 'New Tab'); if (!n) return; const id = 'b_' + Date.now(); boardList.push({ id, name: n.trim() }); activeBoardId = id; boardState = loadBoard(id); pendingDeleteNodeId = null; saveBoardsIndex(); renderBoard(); };
+      addBtn.onclick = () => { const n = prompt('New tab name:', 'New Tab'); if (!n) return; const id = 'b_' + Date.now(); boardList.push({ id, name: n.trim() }); switchBoardTab(id); };
       tabsWrap.appendChild(addBtn);
       boardList.forEach(b => {
-        const el = document.createElement('div'); el.className = 'wr-board-tab' + (b.id === activeBoardId ? ' active' : '');
+        const el = document.createElement('div'); el.className = 'wr-board-tab' + (b.id === activeBoardId ? ' active' : ''); el.dataset.tabId = b.id;
         const label = document.createElement('span'); label.textContent = b.name;
         const closeBtn = document.createElement('button');
         closeBtn.type = 'button';
@@ -1453,16 +1536,23 @@
         closeBtn.onclick = (e) => { e.stopPropagation(); deleteBoardTab(b.id); };
         el.appendChild(label);
         el.appendChild(closeBtn);
-        el.onclick = () => { activeBoardId = b.id; boardState = loadBoard(b.id); pendingDeleteNodeId = null; saveBoardsIndex(); renderBoard(); };
+        el.onclick = () => switchBoardTab(b.id);
         tabsWrap.appendChild(el);
       });
     }
-    renderBoardTabs(); renderBoard();
+    renderBoardTabs(); renderBoard(); restoreInkForBoard(activeBoardId); applyBoardTransform();
 
-    // Board pan + drag + corner resize + multi-touch pinch-to-zoom + wheel zoom + tap popup
+    // Board pan + #24 tap-to-highlight + #25 cross-tab hover/drop + corner resize + pinch/wheel zoom
     let panningBoard = false, panStart = null, draggingItem = null, dragStart = null, pointerMoved = false;
+    let dragSourceBoardId = null, tabHoverTimer = null, hoveredTabId = null;
     const activePointers = new Map();
     let pinchStartDist = 0, pinchStartZoom = 1;
+
+    function clearTabHoverState() {
+      if (tabHoverTimer) { clearTimeout(tabHoverTimer); tabHoverTimer = null; }
+      hoveredTabId = null;
+      tabsWrap.querySelectorAll('.wr-board-tab').forEach(t => t.classList.remove('drag-hover-target'));
+    }
 
     boardViewport.addEventListener('pointerdown', (e) => {
       if (e.target.closest('#wrMinimap') || e.target.closest('#wrToolStrip')) return;
@@ -1497,6 +1587,7 @@
         }
         if (tappedItem && selectedNodeId === tappedItem.id) {
           draggingItem = tappedItem;
+          dragSourceBoardId = activeBoardId;
           dragStart = { x: e.clientX, y: e.clientY, ix: draggingItem.x, iy: draggingItem.y };
         }
       } else {
@@ -1527,6 +1618,27 @@
         draggingItem.x = dragStart.ix + (e.clientX - dragStart.x) / boardZoom;
         draggingItem.y = dragStart.iy + (e.clientY - dragStart.y) / boardZoom;
         renderBoard();
+
+        const hitTab = document.elementFromPoint(e.clientX, e.clientY)?.closest('.wr-board-tab');
+        const targetId = hitTab?.dataset.tabId || null;
+        if (targetId && targetId !== activeBoardId) {
+          tabsWrap.querySelectorAll('.wr-board-tab').forEach(t => t.classList.toggle('drag-hover-target', t.dataset.tabId === targetId));
+          if (hoveredTabId !== targetId) {
+            hoveredTabId = targetId;
+            if (tabHoverTimer) clearTimeout(tabHoverTimer);
+            tabHoverTimer = setTimeout(() => {
+              const moved = moveNodeBetweenBoards(draggingItem.id, dragSourceBoardId || activeBoardId, targetId);
+              if (moved) {
+                dragSourceBoardId = targetId;
+                switchBoardTab(targetId, true);
+                draggingItem = boardState.items.find(i => i.id === selectedNodeId) || null;
+                dragStart = draggingItem ? { x: e.clientX, y: e.clientY, ix: draggingItem.x, iy: draggingItem.y } : null;
+              }
+            }, 450);
+          }
+        } else {
+          clearTabHoverState();
+        }
       } else if (panningBoard && panStart) {
         if (Math.hypot(e.clientX - panStart.x, e.clientY - panStart.y) > 4) pointerMoved = true;
         panX = panStart.px + (e.clientX - panStart.x);
@@ -1541,12 +1653,22 @@
         return;
       }
       activePointers.delete(e.pointerId);
-      if (draggingItem && !pointerMoved) {
-        openNodePopup(draggingItem, e.clientX, e.clientY);
-      } else if (draggingItem || panningBoard) {
+      if (draggingItem) {
+        const hitTab = document.elementFromPoint(e.clientX, e.clientY)?.closest('.wr-board-tab');
+        const dropTabId = hitTab?.dataset.tabId;
+        if (dropTabId && dropTabId !== activeBoardId && dragSourceBoardId) {
+          moveNodeBetweenBoards(draggingItem.id, dragSourceBoardId, dropTabId);
+          switchBoardTab(dropTabId);
+        } else if (!pointerMoved) {
+          openNodePopup(draggingItem, e.clientX, e.clientY);
+        } else {
+          saveBoard();
+        }
+      } else if (panningBoard) {
         saveBoard();
       }
-      draggingItem = null; panningBoard = false;
+      clearTabHoverState();
+      draggingItem = null; dragSourceBoardId = null; panningBoard = false;
     };
     window.addEventListener('pointerup', endBoardPointer);
     window.addEventListener('pointercancel', endBoardPointer);
@@ -1589,11 +1711,21 @@
       reader.readAsDataURL(file);
       e.target.value = '';
     });
+    // Fix #27: Full-fidelity Export & Import (items + links + ink + camera)
     document.getElementById('dashExportBtn').addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(boardState, null, 2)], { type: 'application/json' });
+      saveInkForBoard(activeBoardId);
+      const payload = {
+        version: 2,
+        boardId: activeBoardId,
+        items: boardState.items,
+        links: boardState.links,
+        inkDataUrl: inkCanvas.toDataURL('image/png'),
+        camera: { panX, panY, boardZoom }
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `atlas_board_${activeBoardId}.json`;
+      a.download = `atlas_board_${activeBoardId}_v39.json`;
       a.click();
       URL.revokeObjectURL(a.href);
     });
@@ -1603,14 +1735,30 @@
         const parsed = JSON.parse(await file.text());
         if (Array.isArray(parsed.items)) {
           boardState = { items: parsed.items, links: Array.isArray(parsed.links) ? parsed.links : [] };
-          pendingDeleteNodeId = null; resizingNodeId = null;
-          saveBoard(); renderBoard();
-          setStatus('Board JSON imported', 'bg-emerald-400');
+          if (parsed.camera) {
+            panX = Number(parsed.camera.panX) || 0;
+            panY = Number(parsed.camera.panY) || 0;
+            boardZoom = Number(parsed.camera.boardZoom) || 1;
+          }
+          selectedNodeId = null; pendingDeleteNodeId = null; resizingNodeId = null;
+          saveBoard();
+          if (parsed.inkDataUrl) {
+            localStorage.setItem(inkKey(activeBoardId), parsed.inkDataUrl);
+            restoreInkForBoard(activeBoardId, parsed.inkDataUrl);
+          }
+          applyBoardTransform(); renderBoard();
+          setStatus('Full-fidelity board JSON imported', 'bg-emerald-400');
         }
       } catch (_) { setStatus('Invalid JSON file', 'bg-rose-500'); }
       e.target.value = '';
     });
-    document.getElementById('dashClearBtn').addEventListener('click', () => { if (confirm('Clear all items on this board?')) { boardState = { items: [], links: [] }; resizingNodeId = null; pendingDeleteNodeId = null; saveBoard(); renderBoard(); } });
+    document.getElementById('dashClearBtn').addEventListener('click', () => {
+      if (confirm('Clear all items and ink on this board?')) {
+        boardState = { items: [], links: [] }; resizingNodeId = null; pendingDeleteNodeId = null; selectedNodeId = null;
+        inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height); localStorage.removeItem(inkKey(activeBoardId));
+        saveBoard(); renderBoard();
+      }
+    });
 
     // 5. GOOGLE CALENDAR OAUTH
     let gcalAccessToken = null;
@@ -2006,7 +2154,7 @@
             systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. Always call get_board_state before batch-pinning, linking, moving, or reorganizing so you acknowledge existing nodes and mediaKind (photo vs screenshot) and keep the canvas organized without moving existing cards or auto-linking. NEVER auto-link cards to a center node; ONLY call link_board_items when the user explicitly tells you which two nodes to link. When asked to adjust an image crop/framing, call adjust_board_image. When asked to add or change a title directly above a node, call set_node_title. When asked to move an existing node, call move_board_node. When referencing nodes for linking, moving, or deleting, match the user's spoken names against custom headerTitle values first (returned by get_board_state) before falling back to the card title. When asked to delete a board node by voice, ALWAYS call request_delete_board_node first to highlight it in red, ask the user to confirm, and only call confirm_delete_board_node after they confirm. When asked to delete a calendar event, always call search_calendar_events first, read the event title and date/time back to the user, and wait for confirmation before calling delete_calendar_event. CRITICAL: Whenever the user asks you to go home, hide, disappear, get off the screen, go in your box, or move/resize on screen, you MUST execute the control_avatar tool call BEFORE saying anything—do not just acknowledge verbally. Interpret natural-language avatar commands flexibly without requiring exact wording: if the user asks her to go home, dock, hide, step off, or disappear, call control_avatar with position="home"; if they ask her to come out of her box, show herself, or come back, call control_avatar with position="right" (or their requested spot). For corner or screen movement requests (including "top left", "upper left", "top right", "upper right", "lower left", "bottom left", "lower right", "bottom right", "center"), call control_avatar with the matching position. When asked to make herself bigger, larger, giant, or adjust size, call control_avatar with a higher scale (up to 4.0, e.g. 1.6–3.0 for bigger, 0.6–1.0 for smaller). When asked to research facts about a person and place them around a center node, use googleSearch to gather the facts, then call pin_to_board_tab with anchorTitle and placement set to the exact spot the user requested. When asked for a picture or image on a board tab, ALWAYS call pin_to_board_tab and populate imageUrl with a direct image URL if found, or put the best webpage URL in url. When asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot. If asked to open an STL file in the 3D Mesh tab, call open_mesh_stl.` }] },
             tools: [{ googleSearch: {} }, { functionDeclarations: [
               { name: "open_mesh_stl", description: "Switch to the 3D Mesh tab and open the STL file picker.", parameters: { type: "OBJECT", properties: {} } },
-              { name: "get_board_state", description: "Inspect all existing nodes, mediaKind, header titles, bounds, positions, and links on the active War Room board.", parameters: { type: "OBJECT", properties: {} } },
+              { name: "get_board_state", description: "Inspect all existing nodes, mediaKind, header titles, edges, positions, and links on the active War Room board.", parameters: { type: "OBJECT", properties: {} } },
               { name: "link_board_items", description: "Manually link or unlink two existing nodes on the active board. Never auto-link unless requested.", parameters: { type: "OBJECT", properties: { fromRef: { type: "STRING" }, toRef: { type: "STRING" }, unlink: { type: "BOOLEAN" } }, required: ["fromRef", "toRef"] } },
               { name: "set_node_title", description: "Add or update a custom header title displayed directly above a specific board node.", parameters: { type: "OBJECT", properties: { nodeRef: { type: "STRING" }, headerTitle: { type: "STRING" } }, required: ["nodeRef", "headerTitle"] } },
               { name: "adjust_board_image", description: "Adjust the crop/framing (focusY, focusX, fit) of an image card on the active board.", parameters: { type: "OBJECT", properties: { nodeRef: { type: "STRING" }, focusY: { type: "STRING" }, focusX: { type: "STRING" }, fit: { type: "STRING" } }, required: ["nodeRef"] } },
@@ -2032,7 +2180,7 @@
           processor = inputCtx.createScriptProcessor(4096, 1, 1);
           inputCtx.createMediaStreamSource(micStream).connect(processor); processor.connect(inputCtx.destination);
           processor.onaudioprocess = (e) => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ realtimeInput: { audio: { data: ab2b64(f32to16k(e.inputBuffer.getChannelData(0), inputCtx.sampleRate)), mimeType: "audio/pcm;rate=16000" } } })); };
-          setStatus('Atlas v38 — Listening', 'bg-emerald-400 animate-pulse');
+          setStatus('Atlas v39 — Listening', 'bg-emerald-400 animate-pulse');
         } catch (_) { setStatus('Mic permission denied', 'bg-rose-500'); endLiveSession(); }
       };
       ws.onmessage = async (event) => {
