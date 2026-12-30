@@ -17,6 +17,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     html, body {
@@ -151,7 +152,6 @@
       color: #fff7ed;
       box-shadow: 0 0 10px rgba(234, 88, 12, 0.25);
     }
-    /* Fix #25: Cross-tab hover target feedback */
     .wr-board-tab.drag-hover-target {
       border-color: #22d3ee !important;
       background: rgba(8, 145, 178, 0.35) !important;
@@ -231,7 +231,6 @@
       display: flex; flex-direction: column; overflow: visible;
     }
     .wr-node:hover { border-color: rgba(251,146,60,0.8); }
-    /* Fix #24: Distinct cyan highlight when node is tapped/selected for dragging */
     .wr-node.selected-node {
       border-color: #22d3ee !important;
       box-shadow: 0 0 0 2px rgba(34,211,238,0.75), 0 0 24px rgba(34,211,238,0.38) !important;
@@ -572,11 +571,11 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="text-xs font-bold uppercase tracking-wider text-orange-300">3D Mesh Forge — Bambu Lab P2S (256 × 256 × 256 mm)</div>
-            <div class="text-[11px] text-stone-400">Drag/drop or tap Load STL · Drag to orbit · Pinch to zoom · Left rail: Pointer, X/Y/Z, Explode/Assemble, Transparent, Reset.</div>
+            <div class="text-[11px] text-stone-400">Drag/drop or tap Load STL / 3MF · Drag to orbit · Pinch to zoom · Left rail: Pointer, X/Y/Z, Explode/Assemble, Transparent, Reset.</div>
           </div>
           <div class="flex items-center gap-2">
-            <label for="meshStlInput" class="mesh-btn mesh-btn-cyan cursor-pointer">Load STL</label>
-            <input id="meshStlInput" type="file" accept=".stl" multiple class="hidden" />
+            <label for="meshStlInput" class="mesh-btn mesh-btn-cyan cursor-pointer">Load STL / 3MF</label>
+            <input id="meshStlInput" type="file" accept=".stl,.3mf" multiple class="hidden" />
             <div id="meshBoundsBadge" class="text-[10px] font-mono px-2.5 py-1 rounded-full bg-emerald-950/70 border border-emerald-500/60 text-emerald-300">
               FIT CHECK: OK
             </div>
@@ -640,7 +639,7 @@
           <div class="dash-card space-y-2.5">
             <div class="flex items-center justify-between">
               <span class="dash-card-tag">Bambu Lab P2S Prep</span>
-              <span class="text-[10px] text-stone-400 font-mono">AMS 2 Pro · STL</span>
+              <span class="text-[10px] text-stone-400 font-mono">AMS 2 Pro · STL / 3MF</span>
             </div>
             <div class="grid grid-cols-2 gap-2 text-[11px]">
               <div class="bg-black/45 border border-stone-800 rounded-lg p-2">
@@ -1127,7 +1126,6 @@
       img.src = src;
     }
 
-    // Fix #23: Edge-aware node geometry
     function getNodeEdges(item) {
       const w = item.w || 235, h = item.h || 140;
       return {
@@ -1217,7 +1215,6 @@
         return `<line x1="${ea.centerX}" y1="${ea.centerY}" x2="${eb.centerX}" y2="${eb.centerY}" stroke="#fb923c" stroke-width="2.5" />`;
       }).join('');
     }
-    // Fix #23: Header-first node lookup
     function findBoardItem(idOrTitle) {
       if (!idOrTitle) return null;
       const q = String(idOrTitle).trim().toLowerCase();
@@ -1254,7 +1251,6 @@
       renderBoard();
       return { deleted: true, tabId };
     }
-    // Fix #23: Edge-aware directional placement with headroom auto-shift
     function computePlacementCoords(placement, anchorRef, itemW = 240, itemH = 170) {
       const p = String(placement || '').toLowerCase().replace(/\s+/g, '-');
       const anchor = anchorRef ? findBoardItem(anchorRef) : null;
@@ -1351,7 +1347,6 @@
       };
       boardState.items.push(item); saveBoard(); renderBoard(); return item;
     }
-    // Fix #26: Deep-clone full node contents & prune stale links when moving across tabs
     function moveNodeBetweenBoards(nodeId, sourceBoardId, targetBoardId) {
       if (!nodeId || sourceBoardId === targetBoardId) return false;
       const srcData = sourceBoardId === activeBoardId ? boardState : loadBoard(sourceBoardId);
@@ -1542,7 +1537,7 @@
     }
     renderBoardTabs(); renderBoard(); restoreInkForBoard(activeBoardId); applyBoardTransform();
 
-    // Board pan + #24 tap-to-highlight + #25 cross-tab hover/drop + corner resize + pinch/wheel zoom
+    // Board pan + tap-to-highlight + cross-tab hover/drop + corner resize + pinch/wheel zoom
     let panningBoard = false, panStart = null, draggingItem = null, dragStart = null, pointerMoved = false;
     let dragSourceBoardId = null, tabHoverTimer = null, hoveredTabId = null;
     const activePointers = new Map();
@@ -1711,7 +1706,6 @@
       reader.readAsDataURL(file);
       e.target.value = '';
     });
-    // Fix #27: Full-fidelity Export & Import (items + links + ink + camera)
     document.getElementById('dashExportBtn').addEventListener('click', () => {
       saveInkForBoard(activeBoardId);
       const payload = {
@@ -1810,7 +1804,7 @@
         : { error: `Failed to delete event (${del.status}).` };
     }
 
-    // 6. 3D MESH / FORGE MODULE (Bambu Lab P2S 256^3)
+    // 6. 3D MESH / FORGE MODULE (Bambu Lab P2S 256^3 · STL + 3MF)
     let meshInited = false, meshScene, meshCamera, meshRenderer, meshRoot, meshParts = [];
     let meshLockAxis = null, meshAmsOn = false, meshTransparent = false, meshAnimating = false, meshAnimFrame = null, meshJointDeg = 0;
     let orbitTheta = 0.72, orbitPhi = 1.05, orbitRadius = 380;
@@ -1923,24 +1917,83 @@
       geo.rotateX(-Math.PI / 2); geo.computeBoundingBox();
       return geo;
     }
-    function loadStlFilesIntoMesh(fileList) {
-      const files = Array.from(fileList || []).filter(f => /\.stl$/i.test(f.name));
+    async function parse3MF(buffer) {
+      if (!window.JSZip) throw new Error('JSZip not loaded');
+      const zip = await JSZip.loadAsync(buffer);
+      const modelFiles = Object.keys(zip.files).filter(name => /^3d\/.*\.model$/i.test(name) && !zip.files[name].dir);
+      if (!modelFiles.length) throw new Error('No .model XML found inside 3MF');
+      modelFiles.sort((a, b) => (a.toLowerCase() === '3d/3dmodel.model' ? -1 : b.toLowerCase() === '3d/3dmodel.model' ? 1 : a.localeCompare(b)));
+
+      const parser = new DOMParser();
+      const parts = [];
+      for (const fileName of modelFiles) {
+        const xmlText = await zip.files[fileName].async('string');
+        const doc = parser.parseFromString(xmlText, 'application/xml');
+        const objects = Array.from(doc.getElementsByTagName('object'));
+        objects.forEach((obj, objIdx) => {
+          const meshes = Array.from(obj.getElementsByTagName('mesh'));
+          meshes.forEach((meshEl, mIdx) => {
+            const vertsEl = meshEl.getElementsByTagName('vertices')[0];
+            const trisEl = meshEl.getElementsByTagName('triangles')[0];
+            if (!vertsEl || !trisEl) return;
+            const verts = Array.from(vertsEl.getElementsByTagName('vertex')).map(v => [
+              parseFloat(v.getAttribute('x') || '0'),
+              parseFloat(v.getAttribute('y') || '0'),
+              parseFloat(v.getAttribute('z') || '0')
+            ]);
+            const positions = [];
+            for (const tri of Array.from(trisEl.getElementsByTagName('triangle'))) {
+              const v1 = verts[parseInt(tri.getAttribute('v1') || '0', 10)];
+              const v2 = verts[parseInt(tri.getAttribute('v2') || '0', 10)];
+              const v3 = verts[parseInt(tri.getAttribute('v3') || '0', 10)];
+              if (!v1 || !v2 || !v3) continue;
+              positions.push(v1[0], v1[1], v1[2], v2[0], v2[1], v2[2], v3[0], v3[1], v3[2]);
+            }
+            if (!positions.length) return;
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geo.rotateX(-Math.PI / 2);
+            geo.computeVertexNormals();
+            geo.computeBoundingBox();
+            const objName = obj.getAttribute('name') || `${fileName.split('/').pop()}_${objIdx + 1}_${mIdx + 1}`;
+            parts.push({ name: objName, geo });
+          });
+        });
+      }
+      if (!parts.length) throw new Error('3MF contained no triangles');
+      return parts;
+    }
+    async function loadStlFilesIntoMesh(fileList) {
+      const files = Array.from(fileList || []).filter(f => /\.(stl|3mf)$/i.test(f.name));
       if (!files.length) return;
       initMeshForge();
-      Promise.all(files.map(f => f.arrayBuffer().then(buf => ({ name: f.name, geo: parseSTL(buf) }))))
-        .then(loaded => {
-          while (meshRoot.children.length) meshRoot.remove(meshRoot.children[0]);
-          meshParts = [];
-          loaded.forEach((entry, idx) => {
-            const mat = new THREE.MeshStandardMaterial({ color: meshAmsOn ? AMS_PALETTE[idx % AMS_PALETTE.length] : 0x9ca3af, roughness: 0.42 });
-            const m = new THREE.Mesh(entry.geo, mat);
-            m.name = entry.name; m.userData.homePos = new THREE.Vector3(0, 0, 0); m.userData.baseY = 0;
-            meshRoot.add(m); meshParts.push(m);
-          });
-          meshRoot.position.set(0, 0, 0); meshRoot.rotation.set(0, 0, 0); meshRoot.scale.set(1, 1, 1);
-          applyMeshMaterials(); setStatus(`Loaded ${loaded.length} STL part(s)`, 'bg-emerald-400');
-        })
-        .catch(() => setStatus('Failed to parse STL file', 'bg-rose-500'));
+      try {
+        const loadedParts = [];
+        for (const f of files) {
+          const buf = await f.arrayBuffer();
+          if (/\.3mf$/i.test(f.name)) {
+            const parts3mf = await parse3MF(buf);
+            parts3mf.forEach(p => loadedParts.push({ name: `${f.name} (${p.name})`, geo: p.geo }));
+          } else {
+            loadedParts.push({ name: f.name, geo: parseSTL(buf) });
+          }
+        }
+        if (!loadedParts.length) throw new Error('No meshes parsed');
+        while (meshRoot.children.length) meshRoot.remove(meshRoot.children[0]);
+        meshParts = [];
+        loadedParts.forEach((entry, idx) => {
+          const mat = new THREE.MeshStandardMaterial({ color: meshAmsOn ? AMS_PALETTE[idx % AMS_PALETTE.length] : 0x9ca3af, roughness: 0.42 });
+          const m = new THREE.Mesh(entry.geo, mat);
+          m.name = entry.name; m.userData.homePos = new THREE.Vector3(0, 0, 0); m.userData.baseY = 0;
+          meshRoot.add(m); meshParts.push(m);
+        });
+        meshRoot.position.set(0, 0, 0); meshRoot.rotation.set(0, 0, 0); meshRoot.scale.set(1, 1, 1);
+        applyMeshMaterials();
+        setStatus(`Loaded ${loadedParts.length} mesh part(s)`, 'bg-emerald-400');
+      } catch (err) {
+        console.warn('3D mesh load failed:', err);
+        setStatus('Failed to parse STL / 3MF file', 'bg-rose-500');
+      }
     }
     function geometryToStlAscii(meshes, name) {
       const out = [`solid ${name}`];
@@ -2151,9 +2204,9 @@
           setup: {
             model: "models/gemini-live-1",
             generationConfig: { responseModalities: ["AUDIO"] },
-            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. Always call get_board_state before batch-pinning, linking, moving, or reorganizing so you acknowledge existing nodes and mediaKind (photo vs screenshot) and keep the canvas organized without moving existing cards or auto-linking. NEVER auto-link cards to a center node; ONLY call link_board_items when the user explicitly tells you which two nodes to link. When asked to adjust an image crop/framing, call adjust_board_image. When asked to add or change a title directly above a node, call set_node_title. When asked to move an existing node, call move_board_node. When referencing nodes for linking, moving, or deleting, match the user's spoken names against custom headerTitle values first (returned by get_board_state) before falling back to the card title. When asked to delete a board node by voice, ALWAYS call request_delete_board_node first to highlight it in red, ask the user to confirm, and only call confirm_delete_board_node after they confirm. When asked to delete a calendar event, always call search_calendar_events first, read the event title and date/time back to the user, and wait for confirmation before calling delete_calendar_event. CRITICAL: Whenever the user asks you to go home, hide, disappear, get off the screen, go in your box, or move/resize on screen, you MUST execute the control_avatar tool call BEFORE saying anything—do not just acknowledge verbally. Interpret natural-language avatar commands flexibly without requiring exact wording: if the user asks her to go home, dock, hide, step off, or disappear, call control_avatar with position="home"; if they ask her to come out of her box, show herself, or come back, call control_avatar with position="right" (or their requested spot). For corner or screen movement requests (including "top left", "upper left", "top right", "upper right", "lower left", "bottom left", "lower right", "bottom right", "center"), call control_avatar with the matching position. When asked to make herself bigger, larger, giant, or adjust size, call control_avatar with a higher scale (up to 4.0, e.g. 1.6–3.0 for bigger, 0.6–1.0 for smaller). When asked to research facts about a person and place them around a center node, use googleSearch to gather the facts, then call pin_to_board_tab with anchorTitle and placement set to the exact spot the user requested. When asked for a picture or image on a board tab, ALWAYS call pin_to_board_tab and populate imageUrl with a direct image URL if found, or put the best webpage URL in url. When asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot. If asked to open an STL file in the 3D Mesh tab, call open_mesh_stl.` }] },
+            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. Always call get_board_state before batch-pinning, linking, moving, or reorganizing so you acknowledge existing nodes and mediaKind (photo vs screenshot) and keep the canvas organized without moving existing cards or auto-linking. NEVER auto-link cards to a center node; ONLY call link_board_items when the user explicitly tells you which two nodes to link. When asked to adjust an image crop/framing, call adjust_board_image. When asked to add or change a title directly above a node, call set_node_title. When asked to move an existing node, call move_board_node. When referencing nodes for linking, moving, or deleting, match the user's spoken names against custom headerTitle values first (returned by get_board_state) before falling back to the card title. When asked to delete a board node by voice, ALWAYS call request_delete_board_node first to highlight it in red, ask the user to confirm, and only call confirm_delete_board_node after they confirm. When asked to delete a calendar event, always call search_calendar_events first, read the event title and date/time back to the user, and wait for confirmation before calling delete_calendar_event. CRITICAL: Whenever the user asks you to go home, hide, disappear, get off the screen, go in your box, or move/resize on screen, you MUST execute the control_avatar tool call BEFORE saying anything—do not just acknowledge verbally. Interpret natural-language avatar commands flexibly without requiring exact wording: if the user asks her to go home, dock, hide, step off, or disappear, call control_avatar with position="home"; if they ask her to come out of her box, show herself, or come back, call control_avatar with position="right" (or their requested spot). For corner or screen movement requests (including "top left", "upper left", "top right", "upper right", "lower left", "bottom left", "lower right", "bottom right", "center"), call control_avatar with the matching position. When asked to make herself bigger, larger, giant, or adjust size, call control_avatar with a higher scale (up to 4.0, e.g. 1.6–3.0 for bigger, 0.6–1.0 for smaller). When asked to research facts about a person and place them around a center node, use googleSearch to gather the facts, then call pin_to_board_tab with anchorTitle and placement set to the exact spot the user requested. When asked for a picture or image on a board tab, ALWAYS call pin_to_board_tab and populate imageUrl with a direct image URL if found, or put the best webpage URL in url. When asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot. If asked to open an STL or 3MF file in the 3D Mesh tab, call open_mesh_stl.` }] },
             tools: [{ googleSearch: {} }, { functionDeclarations: [
-              { name: "open_mesh_stl", description: "Switch to the 3D Mesh tab and open the STL file picker.", parameters: { type: "OBJECT", properties: {} } },
+              { name: "open_mesh_stl", description: "Switch to the 3D Mesh tab and open the STL / 3MF file picker.", parameters: { type: "OBJECT", properties: {} } },
               { name: "get_board_state", description: "Inspect all existing nodes, mediaKind, header titles, edges, positions, and links on the active War Room board.", parameters: { type: "OBJECT", properties: {} } },
               { name: "link_board_items", description: "Manually link or unlink two existing nodes on the active board. Never auto-link unless requested.", parameters: { type: "OBJECT", properties: { fromRef: { type: "STRING" }, toRef: { type: "STRING" }, unlink: { type: "BOOLEAN" } }, required: ["fromRef", "toRef"] } },
               { name: "set_node_title", description: "Add or update a custom header title displayed directly above a specific board node.", parameters: { type: "OBJECT", properties: { nodeRef: { type: "STRING" }, headerTitle: { type: "STRING" } }, required: ["nodeRef", "headerTitle"] } },
@@ -2191,7 +2244,7 @@
           const responses = [];
           for (const fc of data.toolCall.functionCalls) {
             const a = fc.args || {};
-            if (fc.name === 'open_mesh_stl') { openMeshTabAndPicker(); responses.push({ id: fc.id, name: fc.name, response: { result: 'Opened 3D Mesh tab and STL file picker.' } }); }
+            if (fc.name === 'open_mesh_stl') { openMeshTabAndPicker(); responses.push({ id: fc.id, name: fc.name, response: { result: 'Opened 3D Mesh tab and STL / 3MF file picker.' } }); }
             else if (fc.name === 'get_board_state') { responses.push({ id: fc.id, name: fc.name, response: { result: getBoardLayoutSnapshot() } }); }
             else if (fc.name === 'link_board_items') { responses.push({ id: fc.id, name: fc.name, response: { result: linkBoardItems(a.fromRef, a.toRef, Boolean(a.unlink)) } }); }
             else if (fc.name === 'set_node_title') { responses.push({ id: fc.id, name: fc.name, response: { result: setNodeHeaderTitle(a.nodeRef, a.headerTitle) } }); }
