@@ -2190,6 +2190,47 @@
     }
     homeDockEl.addEventListener('click', () => setAvatarPosition('right'));
 
+    // 9. SELF-IMPROVEMENT: LESSONS & MISTAKE-LEARNING (LOCALSTORAGE)
+    const LESSONS_KEY = 'atlas_lessons_v1';
+    function loadAtlasLessons() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(LESSONS_KEY) || '[]');
+        return Array.isArray(arr) ? arr : [];
+      } catch (_) { return []; }
+    }
+    function saveAtlasLessons(arr) {
+      localStorage.setItem(LESSONS_KEY, JSON.stringify(arr));
+    }
+    function addAtlasLesson(rule, mistakeContext = '') {
+      const cleanRule = String(rule || '').trim();
+      if (!cleanRule) return { error: 'Lesson rule cannot be empty.' };
+      const lessons = loadAtlasLessons();
+      const entry = {
+        id: 'les_' + Date.now(),
+        rule: cleanRule,
+        mistakeContext: String(mistakeContext || '').trim(),
+        createdAt: new Date().toISOString().slice(0, 10)
+      };
+      lessons.push(entry);
+      saveAtlasLessons(lessons);
+      setStatus(`Lesson saved (${lessons.length} total)`, 'bg-emerald-400');
+      return { ok: true, saved: entry, totalLessons: lessons.length };
+    }
+    function deleteAtlasLesson(idOrKeyword) {
+      const q = String(idOrKeyword || '').trim().toLowerCase();
+      const lessons = loadAtlasLessons();
+      const next = lessons.filter(l => l.id.toLowerCase() !== q && !l.rule.toLowerCase().includes(q));
+      if (next.length === lessons.length) return { error: `No lesson matching "${idOrKeyword}".` };
+      saveAtlasLessons(next);
+      return { ok: true, remaining: next.length };
+    }
+    function formatLessonsForPrompt() {
+      const lessons = loadAtlasLessons();
+      if (!lessons.length) return '';
+      return '\n\nLEARNED RULES FROM PAST MISTAKES (ALWAYS FOLLOW):\n' +
+        lessons.map((l, i) => `${i + 1}. ${l.rule}${l.mistakeContext ? ` (context: ${l.mistakeContext})` : ''}`).join('\n');
+    }
+
     let ws = null, micStream = null, inputCtx = null, processor = null, outputCtx = null, nextPlayTime = 0, activeSources = [];
     function clearOutputAudio() { activeSources.forEach(s => { try { s.stop(); } catch (_) {} }); activeSources = []; if (outputCtx) nextPlayTime = outputCtx.currentTime; }
     document.getElementById('stopAudioBtn').addEventListener('click', clearOutputAudio);
@@ -2215,7 +2256,7 @@
           setup: {
             model: "models/gemini-live-1",
             generationConfig: { responseModalities: ["AUDIO"] },
-            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. RouteLedger (also called Route Ledge or Double-D) is the user's delivery shift, GPS mileage, earnings, calendar notes, and bill-allocation tracker app; when asked to open RouteLedger or switch to it, call open_routeledger. Always call get_board_state before batch-pinning, linking, moving, or reorganizing so you acknowledge existing nodes and mediaKind (photo vs screenshot) and keep the canvas organized without moving existing cards or auto-linking. NEVER auto-link cards to a center node; ONLY call link_board_items when the user explicitly tells you which two nodes to link. When asked to adjust an image crop/framing, call adjust_board_image. When asked to add or change a title directly above a node, call set_node_title. When asked to move an existing node, call move_board_node. When referencing nodes for linking, moving, or deleting, match the user's spoken names against custom headerTitle values first (returned by get_board_state) before falling back to the card title. When asked to delete a board node by voice, ALWAYS call request_delete_board_node first to highlight it in red, ask the user to confirm, and only call confirm_delete_board_node after they confirm. When asked to delete a calendar event, always call search_calendar_events first, read the event title and date/time back to the user, and wait for confirmation before calling delete_calendar_event. CRITICAL: Whenever the user asks you to go home, hide, disappear, get off the screen, go in your box, or move/resize on screen, you MUST execute the control_avatar tool call BEFORE saying anything—do not just acknowledge verbally. Interpret natural-language avatar commands flexibly without requiring exact wording: if the user asks her to go home, dock, hide, step off, or disappear, call control_avatar with position="home"; if they ask her to come out of her box, show herself, or come back, call control_avatar with position="right" (or their requested spot). For corner or screen movement requests (including "top left", "upper left", "top right", "upper right", "lower left", "bottom left", "lower right", "bottom right", "center"), call control_avatar with the matching position. When asked to make herself bigger, larger, giant, or adjust size, call control_avatar with a higher scale (up to 4.0, e.g. 1.6–3.0 for bigger, 0.6–1.0 for smaller). When asked to research facts about a person and place them around a center node, use googleSearch to gather the facts, then call pin_to_board_tab with anchorTitle and placement set to the exact spot the user requested. When asked for a picture or image on a board tab, ALWAYS call pin_to_board_tab and populate imageUrl with a direct image URL if found, or put the best webpage URL in url. When asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot. If asked to open an STL or 3MF file in the 3D Mesh tab, call open_mesh_stl.` }] },
+            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. RouteLedger (also called Route Ledge or Double-D) is the user's delivery shift, GPS mileage, earnings, calendar notes, and bill-allocation tracker app; when asked to open RouteLedger or switch to it, call open_routeledger. Always call get_board_state before batch-pinning, linking, moving, or reorganizing so you acknowledge existing nodes and mediaKind (photo vs screenshot) and keep the canvas organized without moving existing cards or auto-linking. NEVER auto-link cards to a center node; ONLY call link_board_items when the user explicitly tells you which two nodes to link. When asked to adjust an image crop/framing, call adjust_board_image. When asked to add or change a title directly above a node, call set_node_title. When asked to move an existing node, call move_board_node. When referencing nodes for linking, moving, or deleting, match the user's spoken names against custom headerTitle values first (returned by get_board_state) before falling back to the card title. When asked to delete a board node by voice, ALWAYS call request_delete_board_node first to highlight it in red, ask the user to confirm, and only call confirm_delete_board_node after they confirm. When asked to delete a calendar event, always call search_calendar_events first, read the event title and date/time back to the user, and wait for confirmation before calling delete_calendar_event. CRITICAL: Whenever the user asks you to go home, hide, disappear, get off the screen, go in your box, or move/resize on screen, you MUST execute the control_avatar tool call BEFORE saying anything—do not just acknowledge verbally. Interpret natural-language avatar commands flexibly without requiring exact wording: if the user asks her to go home, dock, hide, step off, or disappear, call control_avatar with position="home"; if they ask her to come out of her box, show herself, or come back, call control_avatar with position="right" (or their requested spot). For corner or screen movement requests (including "top left", "upper left", "top right", "upper right", "lower left", "bottom left", "lower right", "bottom right", "center"), call control_avatar with the matching position. When asked to make herself bigger, larger, giant, or adjust size, call control_avatar with a higher scale (up to 4.0, e.g. 1.6–3.0 for bigger, 0.6–1.0 for smaller). When asked to research facts about a person and place them around a center node, use googleSearch to gather the facts, then call pin_to_board_tab with anchorTitle and placement set to the exact spot the user requested. When asked for a picture or image on a board tab, ALWAYS call pin_to_board_tab and populate imageUrl with a direct image URL if found, or put the best webpage URL in url. When asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot. If asked to open an STL or 3MF file in the 3D Mesh tab, call open_mesh_stl. Whenever the user corrects you, tells you to stop doing something, or gives a permanent preference, call log_lesson immediately so you remember it in future sessions.${formatLessonsForPrompt()}` }] },
             tools: [{ googleSearch: {} }, { functionDeclarations: [
               { name: "open_routeledger", description: "Open the RouteLedger (Route Ledge / Double-D) app via routeledger://open deep link, optionally focusing a tab.", parameters: { type: "OBJECT", properties: { tab: { type: "STRING", description: "Optional RouteLedger tab name (e.g. history, calendar, bills)." } } } },
               { name: "open_mesh_stl", description: "Switch to the 3D Mesh tab and open the STL / 3MF file picker.", parameters: { type: "OBJECT", properties: {} } },
@@ -2235,7 +2276,10 @@
               { name: "delete_calendar_event", description: "Delete an event from the user's primary Google Calendar by eventId or search query. Always call search_calendar_events first and ask the user to confirm before deleting.", parameters: { type: "OBJECT", properties: { eventId: { type: "STRING" }, query: { type: "STRING" }, timeMin: { type: "STRING" }, timeMax: { type: "STRING" } } } },
               { name: "add_dashboard_card", parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, summary: { type: "STRING" }, url: { type: "STRING" } }, required: ["title", "summary"] } },
               { name: "pin_to_board_tab", description: "Find or create a named War Room board tab and pin a document/image/note/research card into an organized non-overlapping slot.", parameters: { type: "OBJECT", properties: { tabName: { type: "STRING" }, title: { type: "STRING" }, headerTitle: { type: "STRING" }, summary: { type: "STRING" }, url: { type: "STRING" }, imageUrl: { type: "STRING" }, placement: { type: "STRING" }, anchorTitle: { type: "STRING" } }, required: ["title"] } },
-              { name: "pin_article_screenshot", description: "Pin an article front-page screenshot preview with date range and clickable link overlay onto a War Room board tab.", parameters: { type: "OBJECT", properties: { tabName: { type: "STRING" }, title: { type: "STRING" }, headerTitle: { type: "STRING" }, dateRange: { type: "STRING" }, url: { type: "STRING" }, imageUrl: { type: "STRING" }, summary: { type: "STRING" }, placement: { type: "STRING" }, anchorTitle: { type: "STRING" } }, required: ["title", "url"] } }
+              { name: "pin_article_screenshot", description: "Pin an article front-page screenshot preview with date range and clickable link overlay onto a War Room board tab.", parameters: { type: "OBJECT", properties: { tabName: { type: "STRING" }, title: { type: "STRING" }, headerTitle: { type: "STRING" }, dateRange: { type: "STRING" }, url: { type: "STRING" }, imageUrl: { type: "STRING" }, summary: { type: "STRING" }, placement: { type: "STRING" }, anchorTitle: { type: "STRING" } }, required: ["title", "url"] } },
+              { name: "log_lesson", description: "Save a permanent rule or correction learned from a mistake so Atlas follows it in all future sessions.", parameters: { type: "OBJECT", properties: { rule: { type: "STRING" }, mistakeContext: { type: "STRING" } }, required: ["rule"] } },
+              { name: "get_lessons", description: "List all saved self-improvement rules and lessons.", parameters: { type: "OBJECT", properties: {} } },
+              { name: "delete_lesson", description: "Remove a saved lesson by ID or keyword.", parameters: { type: "OBJECT", properties: { idOrKeyword: { type: "STRING" } }, required: ["idOrKeyword"] } }
             ]}]
           }
         }));
@@ -2334,6 +2378,15 @@
               }, a.tabName || null);
               setDashboardOpen(true);
               responses.push({ id: fc.id, name: fc.name, response: { result: `Pinned article screenshot "${item.title}" (${item.id}) at (${item.x}, ${item.y}).` } });
+            }
+            else if (fc.name === 'log_lesson') {
+              responses.push({ id: fc.id, name: fc.name, response: { result: addAtlasLesson(a.rule, a.mistakeContext) } });
+            }
+            else if (fc.name === 'get_lessons') {
+              responses.push({ id: fc.id, name: fc.name, response: { result: { lessons: loadAtlasLessons() } } });
+            }
+            else if (fc.name === 'delete_lesson') {
+              responses.push({ id: fc.id, name: fc.name, response: { result: deleteAtlasLesson(a.idOrKeyword) } });
             }
           }
           if (responses.length && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
