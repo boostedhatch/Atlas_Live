@@ -502,7 +502,7 @@
   </div>
 
   <!-- War Room Multi-Tab Command Dashboard -->
-  <div id="atlasDashboard" class="hidden-dash">
+  <div id="atlasDashboard" class="hidden-dash" data-active-command-tab="board">
     <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-orange-900/60 bg-[#0c0807]/95 backdrop-blur-md shrink-0">
       <div class="flex items-center gap-2">
         <span class="w-2.5 h-2.5 rounded-full bg-orange-600 shadow-[0_0_10px_rgba(234,88,12,0.9)]"></span>
@@ -1302,9 +1302,14 @@
       if (p === 'right') return { x: WORLD_W - itemW - 100, y: Math.round((WORLD_H - itemH) / 2) };
       return null;
     }
+    function getActiveCommandTab() {
+      return document.getElementById('atlasDashboard')?.dataset.activeCommandTab || 'board';
+    }
     function getBoardStateSummary() {
       const activeTab = boardList.find(b => b.id === activeBoardId)?.name || 'New Tab';
       return {
+        activeCommandTab: getActiveCommandTab(),
+        availableCommandTabs: ['board', 'comms', 'scripts', 'mesh', 'intel'],
         activeTab,
         allTabs: boardList.map(b => b.name),
         items: boardState.items.map(i => ({ id: i.id, title: i.title, headerTitle: i.headerTitle || '', type: i.type, mediaKind: i.mediaKind || 'note', edges: getNodeEdges(i) })),
@@ -1557,11 +1562,7 @@
       el.appendChild(closeBtn);
       el.onclick = () => {
         switchBoardTab(b.id);
-        if (openBoardOnClick) {
-          document.querySelectorAll('.wr-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === 'board'));
-          ['board','comms','scripts','mesh','intel'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== 'board'));
-          setDashboardOpen(true);
-        }
+        if (openBoardOnClick) switchCommandTab('board');
       };
       return el;
     }
@@ -1581,9 +1582,7 @@
         const n = prompt('New tab name:', 'New Tab'); if (!n) return;
         const id = 'b_' + Date.now(); boardList.push({ id, name: n.trim() });
         switchBoardTab(id);
-        document.querySelectorAll('.wr-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === 'board'));
-        ['board','comms','scripts','mesh','intel'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== 'board'));
-        setDashboardOpen(true);
+        switchCommandTab('board');
       };
       globeTabsList.appendChild(globeAddBtn);
       boardList.forEach(b => globeTabsList.appendChild(buildTabElement(b, { openBoardOnClick: true })));
@@ -2143,9 +2142,7 @@
     document.getElementById('meshStlInput').addEventListener('change', (e) => loadStlFilesIntoMesh(e.target.files));
 
     function openMeshTabAndPicker() {
-      setDashboardOpen(true);
-      document.querySelectorAll('.wr-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'mesh'));
-      ['board','comms','scripts','mesh','intel'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== 'mesh'));
+      switchCommandTab('mesh');
       setTimeout(() => { initMeshForge(); document.getElementById('meshStlInput').click(); }, 60);
     }
 
@@ -2168,15 +2165,44 @@
       globeTabsBar.classList.toggle('hidden-globe-tabs', open);
       if (open && !document.getElementById('tab-board').classList.contains('hidden')) renderMinimap();
     }
+    function switchCommandTab(tabName) {
+      const raw = String(tabName || '').trim().toLowerCase();
+      const map = {
+        'board': 'board',
+        'war room': 'board',
+        'comms': 'comms',
+        'radio': 'comms',
+        'repeaters': 'comms',
+        'scripts': 'scripts',
+        'scenes': 'scripts',
+        '3d mesh': 'mesh',
+        'mesh': 'mesh',
+        'forge': 'mesh',
+        'intel': 'intel',
+        'calendar': 'intel'
+      };
+      const target = map[raw] || 'board';
+      dashEl.dataset.activeCommandTab = target;
+      setDashboardOpen(true);
+      document.querySelectorAll('.wr-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === target));
+      ['board', 'comms', 'scripts', 'mesh', 'intel'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== target);
+      });
+      if (target === 'comms') {
+        ensureRepeatersLoaded().then(() => {
+          initLeafletRepeaterMap();
+          setTimeout(() => leafletMap && leafletMap.invalidateSize(), 120);
+        });
+      } else if (target === 'mesh') {
+        setTimeout(initMeshForge, 40);
+      } else if (target === 'board') {
+        renderMinimap();
+      }
+      return { activeCommandTab: target, availableCommandTabs: ['board', 'comms', 'scripts', 'mesh', 'intel'] };
+    }
     document.getElementById('dashBtn').addEventListener('click', () => setDashboardOpen(dashEl.classList.contains('hidden-dash')));
     document.getElementById('dashCloseBtn').addEventListener('click', () => setDashboardOpen(false));
-    document.querySelectorAll('.wr-tab').forEach(btn => btn.addEventListener('click', () => {
-      document.querySelectorAll('.wr-tab').forEach(b => b.classList.remove('active')); btn.classList.add('active');
-      ['board','comms','scripts','mesh','intel'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== btn.dataset.tab));
-      if (btn.dataset.tab === 'comms') ensureRepeatersLoaded().then(() => { initLeafletRepeaterMap(); setTimeout(() => leafletMap && leafletMap.invalidateSize(), 120); });
-      if (btn.dataset.tab === 'mesh') setTimeout(initMeshForge, 40);
-      if (btn.dataset.tab === 'board') renderMinimap();
-    }));
+    document.querySelectorAll('.wr-tab').forEach(btn => btn.addEventListener('click', () => switchCommandTab(btn.dataset.tab)));
     document.querySelectorAll('.scene-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
         const s = btn.dataset.scene; setDashboardOpen(false);
@@ -2314,12 +2340,13 @@
           setup: {
             model: "models/gemini-live-1",
             generationConfig: { responseModalities: ["AUDIO"] },
-            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. All War Room board tabs (activeTab and allTabs from get_board_state) are visible on the globe HUD screen as well as inside the War Room dashboard; you can reference them directly and switch between them using switch_board_tab. RouteLedger (also called Route Ledge or Double-D) is the user's delivery shift, GPS mileage, earnings, calendar notes, and bill-allocation tracker app; when asked to open RouteLedger or switch to it, call open_routeledger. Always call get_board_state before batch-pinning, linking, moving, or reorganizing so you acknowledge existing nodes and mediaKind (photo vs screenshot) and keep the canvas organized without moving existing cards or auto-linking. NEVER auto-link cards to a center node; ONLY call link_board_items when the user explicitly tells you which two nodes to link. When asked to adjust an image crop/framing, call adjust_board_image. When asked to add or change a title directly above a node, call set_node_title. When asked to move an existing node, call move_board_node. When referencing nodes for linking, moving, or deleting, match the user's spoken names against custom headerTitle values first (returned by get_board_state) before falling back to the card title. When asked to delete a board node by voice, ALWAYS call request_delete_board_node first to highlight it in red, ask the user to confirm, and only call confirm_delete_board_node after they confirm. When asked to delete a calendar event, always call search_calendar_events first, read the event title and date/time back to the user, and wait for confirmation before calling delete_calendar_event. CRITICAL: Whenever the user asks you to go home, hide, disappear, get off the screen, go in your box, or move/resize on screen, you MUST execute the control_avatar tool call BEFORE saying anything—do not just acknowledge verbally. Interpret natural-language avatar commands flexibly without requiring exact wording: if the user asks her to go home, dock, hide, step off, or disappear, call control_avatar with position="home"; if they ask her to come out of her box, show herself, or come back, call control_avatar with position="right" (or their requested spot). For corner or screen movement requests (including "top left", "upper left", "top right", "upper right", "lower left", "bottom left", "lower right", "bottom right", "center"), call control_avatar with the matching position. When asked to make herself bigger, larger, giant, or adjust size, call control_avatar with a higher scale (up to 4.0, e.g. 1.6–3.0 for bigger, 0.6–1.0 for smaller). When asked to research facts about a person and place them around a center node, use googleSearch to gather the facts, then call pin_to_board_tab with anchorTitle and placement set to the exact spot the user requested. When asked for a picture or image on a board tab, ALWAYS call pin_to_board_tab and populate imageUrl with a direct image URL if found, or put the best webpage URL in url. When asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot. If asked to open an STL or 3MF file in the 3D Mesh tab, call open_mesh_stl. Whenever the user corrects you, tells you to stop doing something, or gives a permanent preference, call log_lesson immediately so you remember it in future sessions.${formatLessonsForPrompt()}` }] },
+            systemInstruction: { parts: [{ text: `You are Atlas — a voice-first 3D globe AI command center. NEVER identify as Gemini. Default spoken language is ${preferredLanguage}. The Atlas Command Center always has these 5 main tabs: board, comms, scripts, mesh (3D Mesh), and intel — use switch_command_tab to open any of them directly instead of saying they aren't visible. All War Room board tabs (activeTab and allTabs from get_board_state) are visible on the globe HUD screen as well as inside the War Room dashboard; you can reference them directly and switch between them using switch_board_tab. RouteLedger (also called Route Ledge or Double-D) is the user's delivery shift, GPS mileage, earnings, calendar notes, and bill-allocation tracker app; when asked to open RouteLedger or switch to it, call open_routeledger. Always call get_board_state before batch-pinning, linking, moving, or reorganizing so you acknowledge existing nodes and mediaKind (photo vs screenshot) and keep the canvas organized without moving existing cards or auto-linking. NEVER auto-link cards to a center node; ONLY call link_board_items when the user explicitly tells you which two nodes to link. When asked to adjust an image crop/framing, call adjust_board_image. When asked to add or change a title directly above a node, call set_node_title. When asked to move an existing node, call move_board_node. When referencing nodes for linking, moving, or deleting, match the user's spoken names against custom headerTitle values first (returned by get_board_state) before falling back to the card title. When asked to delete a board node by voice, ALWAYS call request_delete_board_node first to highlight it in red, ask the user to confirm, and only call confirm_delete_board_node after they confirm. When asked to delete a calendar event, always call search_calendar_events first, read the event title and date/time back to the user, and wait for confirmation before calling delete_calendar_event. CRITICAL: Whenever the user asks you to go home, hide, disappear, get off the screen, go in your box, or move/resize on screen, you MUST execute the control_avatar tool call BEFORE saying anything—do not just acknowledge verbally. Interpret natural-language avatar commands flexibly without requiring exact wording: if the user asks her to go home, dock, hide, step off, or disappear, call control_avatar with position="home"; if they ask her to come out of her box, show herself, or come back, call control_avatar with position="right" (or their requested spot). For corner or screen movement requests (including "top left", "upper left", "top right", "upper right", "lower left", "bottom left", "lower right", "bottom right", "center"), call control_avatar with the matching position. When asked to make herself bigger, larger, giant, or adjust size, call control_avatar with a higher scale (up to 4.0, e.g. 1.6–3.0 for bigger, 0.6–1.0 for smaller). When asked to research facts about a person and place them around a center node, use googleSearch to gather the facts, then call pin_to_board_tab with anchorTitle and placement set to the exact spot the user requested. When asked for a picture or image on a board tab, ALWAYS call pin_to_board_tab and populate imageUrl with a direct image URL if found, or put the best webpage URL in url. When asked to find an article in a date range, take a front-page screenshot, and pin it with a link overlay, call pin_article_screenshot. If asked to open an STL or 3MF file in the 3D Mesh tab, call open_mesh_stl. Whenever the user corrects you, tells you to stop doing something, or gives a permanent preference, call log_lesson immediately so you remember it in future sessions.${formatLessonsForPrompt()}` }] },
             tools: [{ googleSearch: {} }, { functionDeclarations: [
+              { name: "switch_command_tab", description: "Switch the main Atlas Command Center tabs: board, comms, scripts, mesh (3D Mesh), or intel.", parameters: { type: "OBJECT", properties: { tab: { type: "STRING", enum: ["board", "comms", "scripts", "mesh", "intel"] } }, required: ["tab"] } },
               { name: "switch_board_tab", description: "Switch the active War Room board tab by name (visible on both the globe HUD and War Room).", parameters: { type: "OBJECT", properties: { tabName: { type: "STRING" }, openDashboard: { type: "BOOLEAN" } }, required: ["tabName"] } },
               { name: "open_routeledger", description: "Open the RouteLedger (Route Ledge / Double-D) app via routeledger://open deep link, optionally focusing a tab.", parameters: { type: "OBJECT", properties: { tab: { type: "STRING", description: "Optional RouteLedger tab name (e.g. history, calendar, bills)." } } } },
               { name: "open_mesh_stl", description: "Switch to the 3D Mesh tab and open the STL / 3MF file picker.", parameters: { type: "OBJECT", properties: {} } },
-              { name: "get_board_state", description: "Inspect all existing nodes, mediaKind, header titles, edges, positions, links, and visible board tabs.", parameters: { type: "OBJECT", properties: {} } },
+              { name: "get_board_state", description: "Inspect activeCommandTab, availableCommandTabs, existing nodes, mediaKind, header titles, edges, positions, links, and visible board tabs.", parameters: { type: "OBJECT", properties: {} } },
               { name: "link_board_items", description: "Manually link or unlink two existing nodes on the active board. Never auto-link unless requested.", parameters: { type: "OBJECT", properties: { fromRef: { type: "STRING" }, toRef: { type: "STRING" }, unlink: { type: "BOOLEAN" } }, required: ["fromRef", "toRef"] } },
               { name: "set_node_title", description: "Add or update a custom header title displayed directly above a specific board node.", parameters: { type: "OBJECT", properties: { nodeRef: { type: "STRING" }, headerTitle: { type: "STRING" } }, required: ["nodeRef", "headerTitle"] } },
               { name: "adjust_board_image", description: "Adjust the crop/framing (focusY, focusX, fit) of an image card on the active board.", parameters: { type: "OBJECT", properties: { nodeRef: { type: "STRING" }, focusY: { type: "STRING" }, focusX: { type: "STRING" }, fit: { type: "STRING" } }, required: ["nodeRef"] } },
@@ -2359,14 +2386,11 @@
           const responses = [];
           for (const fc of data.toolCall.functionCalls) {
             const a = fc.args || {};
-            if (fc.name === 'switch_board_tab') {
+            if (fc.name === 'switch_command_tab') { responses.push({ id: fc.id, name: fc.name, response: { result: switchCommandTab(a.tab) } }); }
+            else if (fc.name === 'switch_board_tab') {
               const id = ensureBoardTabByName(a.tabName);
-              if (a.openDashboard) {
-                document.querySelectorAll('.wr-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === 'board'));
-                ['board','comms','scripts','mesh','intel'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== 'board'));
-                setDashboardOpen(true);
-              }
-              responses.push({ id: fc.id, name: fc.name, response: { result: { activeTab: boardList.find(b => b.id === id)?.name, allTabs: boardList.map(b => b.name) } } });
+              if (a.openDashboard) switchCommandTab('board');
+              responses.push({ id: fc.id, name: fc.name, response: { result: { activeCommandTab: getActiveCommandTab(), activeTab: boardList.find(b => b.id === id)?.name, allTabs: boardList.map(b => b.name) } } });
             }
             else if (fc.name === 'open_routeledger') { responses.push({ id: fc.id, name: fc.name, response: { result: openRouteLedgerApp(a.tab) } }); }
             else if (fc.name === 'open_mesh_stl') { openMeshTabAndPicker(); responses.push({ id: fc.id, name: fc.name, response: { result: 'Opened 3D Mesh tab and STL / 3MF file picker.' } }); }
